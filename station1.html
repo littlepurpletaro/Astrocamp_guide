@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ฐานที่ 1 : หลุมอุกกาบาตบนดวงจันทร์ (CSI-01) — 64-bit HD Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #dff6ff;
+      --bg-mid: #f0fdfa;
+      --bg-bot: #eef2ff;
+      --ink: #16243b;
+      --ink-soft: #475569;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: #1e3354;
+      --shadow: #cbd5e1;
+      --accent: #0ea5e9;
+      --accent-dark: #0369a1;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sarabun', sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background: linear-gradient(155deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+      background-attachment: fixed;
+      line-height: 1.55;
+      padding: 16px 14px 44px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      background: var(--panel);
+      color: var(--ink);
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 6px 14px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--border);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s;
+    }
+    .btn-pill:hover:not(:disabled) { background: #ffffff; transform: translateY(-1px); }
+    .btn-pill:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+    .btn-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-auto { background: #6ee7b7; }
+    .btn-auto.playing { background: #ef4444; color: #fff; }
+
+    .station-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 5px 14px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 0 var(--border);
+    }
+
+    /* Step Tabs */
+    .step-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .step-tab {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      text-align: left;
+      font-family: 'Sarabun', sans-serif;
+      box-shadow: 0 3px 0 var(--shadow);
+      transition: transform 0.12s, background 0.15s;
+    }
+    .step-tab:hover { background: #ffffff; transform: translateY(-2px); }
+    .step-tab.active {
+      background: #16243b;
+      color: #ffffff;
+      box-shadow: 0 3px 0 var(--accent);
+    }
+    .step-tab .t-time {
+      display: block;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+    }
+    .step-tab.active .t-time { color: #38bdf8; }
+    .step-tab .t-name {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    /* Main Stage Card */
+    .stage-card {
+      background: #0f172a;
+      border: 3.5px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 8px 0 var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: #fef9e7;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Smooth 64-bit HD Canvas (NO pixelation) */
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Crisp HTML Overlay Layer (Zero Pixelated Text) */
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .top-left-badges {
+      position: absolute;
+      top: 2.8%;
+      left: 1.8%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-pill {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      border: 2px solid #38bdf8;
+      border-radius: 9px;
+      padding: 4px 11px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.7rem, 1.35vw, 0.88rem);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+    }
+
+    .auto-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #10b981;
+      color: #052e16;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 4px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 800;
+      font-size: clamp(0.68rem, 1.2vw, 0.82rem);
+    }
+    .auto-pill.show { display: inline-flex; }
+    .auto-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #052e16;
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.6; }
+    }
+
+    .pip-header {
+      position: absolute;
+      left: 69.2%;
+      top: 3.4%;
+      width: 28.8%;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fde047;
+      border-bottom: 2px solid #38bdf8;
+      border-radius: 10px 10px 0 0;
+      text-align: center;
+      padding: 3px 6px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.62rem, 1.15vw, 0.82rem);
+      letter-spacing: 0.2px;
+    }
+
+    .callout-tag {
+      position: absolute;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.65rem, 1.25vw, 0.86rem);
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+      border: 2px solid #0f172a;
+      transform: translate(0, -50%);
+    }
+    .callout-tag.align-right { transform: translate(-100%, -50%); }
+    .callout-tag.align-center { transform: translate(-50%, -50%); }
+    .callout-tag.dark { background: rgba(15, 23, 42, 0.9); color: #ffffff; border-color: #38bdf8; }
+    .callout-tag.highlight { background: #fde047; color: #0f172a; border-color: #0f172a; }
+    .callout-tag.ok { background: #10b981; color: #ffffff; border-color: #064e3b; }
+    .callout-tag.warn { background: #ef4444; color: #ffffff; border-color: #7f1d1d; }
+
+    /* Interactive Controls Strip */
+    .controls-bar {
+      background: #1e293b;
+      border-top: 3px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #f8fafc;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #020617;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .ctrl-btn:hover { background: #bae6fd; }
+    .ctrl-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #020617; }
+    .ctrl-btn.active-ok { background: #10b981; color: #ffffff; }
+    .ctrl-btn.active-warn { background: #ef4444; color: #ffffff; }
+    .ctrl-btn.active-sky { background: #38bdf8; color: #0f172a; }
+    .ctrl-btn.active-amber { background: #fde047; color: #0f172a; }
+
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #334155;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid #64748b;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .slider-wrap input[type="range"] {
+      width: 140px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .status-chip {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fde047;
+      border: 1.5px solid #64748b;
+    }
+
+    /* RPG Guide Box */
+    .rpg-box {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 6px 0 var(--shadow);
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .avatar-box {
+      width: 92px;
+      height: 92px;
+      border-radius: 14px;
+      border: 2.5px solid var(--border);
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .avatar-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .rpg-content { cursor: pointer; }
+    .rpg-speaker {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin-bottom: 4px;
+    }
+    .rpg-content h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.15rem;
+      margin-bottom: 4px;
+    }
+    .rpg-content p {
+      font-size: 0.96rem;
+      color: var(--ink-soft);
+      min-height: 2.9rem;
+    }
+
+    .caution-tag {
+      display: inline-block;
+      margin-top: 8px;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #b91c1c;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+    .caution-tag.tip {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .step-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Info Checklist Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .info-card {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 0 var(--shadow);
+    }
+    .info-card h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+    .info-card ul {
+      padding-left: 18px;
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+    }
+    .info-card li { margin-bottom: 4px; }
+
+    .bottom-links {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 780px) {
+      .step-tabs { grid-template-columns: repeat(2, 1fr); }
+      .rpg-box { grid-template-columns: 1fr; }
+      .avatar-box { width: 72px; height: 72px; }
+      .step-nav { flex-direction: row; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- แถบบน: กลับเมนูหลัก + ป้ายฐาน + Auto-Play + SFX -->
+    <div class="top-bar">
+      <div class="nav-group">
+        <a href="index.html" class="btn-pill">← เมนูหลัก</a>
+        <div class="station-badge">🌕 ฐานที่ 1 • CSI-01 : หลุมอุกกาบาตบนดวงจันทร์ (64-bit HD)</div>
+      </div>
+      <div class="nav-group">
+        <button id="autoBtn" class="btn-pill btn-auto" type="button">▶ Auto-Play Demo</button>
+        <button id="sfxBtn" class="btn-pill" type="button">🔊 SFX: เปิด</button>
+      </div>
+    </div>
+
+    <!-- แถบเลือก 5 ขั้นตอน (30 นาที) -->
+    <div class="step-tabs" id="stepTabs">
+      <button class="step-tab active" data-step="0" type="button">
+        <span class="t-time">00–05 น.</span>
+        <span class="t-name">1. เตรียมกระบะแป้ง</span>
+      </button>
+      <button class="step-tab" data-step="1" type="button">
+        <span class="t-time">05–10 น.</span>
+        <span class="t-name">2. หย่อนตรง 90°</span>
+      </button>
+      <button class="step-tab" data-step="2" type="button">
+        <span class="t-time">10–15 น.</span>
+        <span class="t-name">3. ปาเฉียง 25°</span>
+      </button>
+      <button class="step-tab" data-step="3" type="button">
+        <span class="t-time">15–23 น.</span>
+        <span class="t-name">4. ไฟแฟลช 90° vs 15°</span>
+      </button>
+      <button class="step-tab" data-step="4" type="button">
+        <span class="t-time">23–30 น.</span>
+        <span class="t-name">5. เก็บลูกแก้ว & ปิดฐาน</span>
+      </button>
+    </div>
+
+    <!-- เวทีจำลอง 64-bit HD (1280x720) -->
+    <section class="stage-card">
+      <div class="canvas-wrap">
+        <canvas id="sceneCanvas" width="1280" height="720"></canvas>
+        <!-- ชั้นข้อความ HTML คมกริบ ไม่เป็นพิกเซล -->
+        <div class="overlay-layer">
+          <div class="top-left-badges">
+            <span class="stage-pill" id="stageBadge">ขั้นที่ 1/5 • 00–05 น.</span>
+            <span class="auto-pill" id="autoBadge"><span class="auto-dot"></span> AUTO</span>
+          </div>
+          <div class="pip-header" id="pipHeader">มุมมองด้านบน (Top-Down)</div>
+          <div id="calloutLayer"></div>
+        </div>
+      </div>
+
+      <!-- แถบควบคุมแบบกดเล่นเองทีละขั้น -->
+      <div class="controls-bar">
+        <div class="ctrl-group" id="dynamicControls"></div>
+        <div class="status-chip" id="statusChip">พร้อมสาธิต</div>
+      </div>
+    </section>
+
+    <!-- กล่องคู่มือครูสไตล์ RPG -->
+    <section class="rpg-box">
+      <div class="avatar-box">
+        <canvas id="einsteinMini" width="128" height="128"></canvas>
+      </div>
+      <div class="rpg-content" id="rpgTextContainer" title="คลิกเพื่อแสดงข้อความเต็มทันที">
+        <div class="rpg-speaker" id="rpgSpeaker"></div>
+        <h2 id="rpgTitle"></h2>
+        <p id="rpgText"></p>
+        <div class="caution-tag" id="rpgCaution"></div>
+      </div>
+      <div class="step-nav">
+        <button id="prevBtn" class="btn-pill" type="button">◀ ก่อนหน้า</button>
+        <button id="nextBtn" class="btn-pill" type="button">ถัดไป ▶</button>
+      </div>
+    </section>
+
+    <!-- เช็กลิสต์คุมฐาน -->
+    <section class="info-grid">
+      <div class="info-card">
+        <h3>✅ สิ่งที่ต้องทำ (Do's — ห้องสว่างปกติ)</h3>
+        <ul>
+          <li>ปาดแป้งข้าวจ้าวให้ฟูหนา 3–4 ซม. และเคาะกระชอนร่อนโกโก้บางๆ</li>
+          <li>ลดไฟแฟลชมือถือลงชิดขอบกระบะมุมต่ำ ~15° เพื่อดูเงา 3 มิติ</li>
+          <li>ย้ำเด็กหยิบลูกแก้วขึ้นตรงๆ เบามือ เพื่อไม่ให้ขอบหลุมพัง</li>
+          <li>เผื่อ 2 นาทีสุดท้าย เช็ดมือด้วยทิชชูเปียกหน้าประตูแลกปั๊มตรา</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3>❌ สิ่งที่ห้ามทำ (Don'ts)</h3>
+        <ul>
+          <li><strong>ห้ามกดอัดแป้งให้แน่น</strong> (ลูกแก้วจะกระดอน ไม่เกิดขอบหลุมชัด)</li>
+          <li>ห้ามโรยผงโกโก้หนาเกินไป (จะกลบรอยแป้งขาวที่พุ่งกระจาย)</li>
+          <li>ห้ามเอานิ้วคุ้ยหาลูกแก้วในกระบะ และห้ามเป่าแป้งเล่น</li>
+          <li>ห้ามปล่อยเด็กออกนอกห้องทั้งที่มือยังเปื้อนแป้งไปฐานอื่น</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ปุ่มนำทางด้านล่าง -->
+    <div class="bottom-links">
+      <a href="index.html" class="btn-pill">🏠 กลับเมนูหลัก</a>
+      <a href="station2.html" class="btn-pill" style="background:#fef08a;">ฐานที่ 2 : จุดบนดวงอาทิตย์ →</a>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API SYNTHESIZER (SFX คมชัด ไม่มีเสียงพากย์)
+    // =========================================================================
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playTone(freq, dur = 0.08, type = 'triangle', vol = 0.11, slideTo = null) {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    function sfxClick() { playTone(620, 0.05, 'triangle', 0.1, 360); }
+    function sfxOk() {
+      playTone(587.33, 0.08, 'triangle', 0.11);
+      setTimeout(() => playTone(880, 0.12, 'triangle', 0.11), 70);
+    }
+    function sfxWarn() {
+      playTone(190, 0.14, 'sawtooth', 0.1, 130);
+      setTimeout(() => playTone(150, 0.15, 'sawtooth', 0.09, 110), 120);
+    }
+    function sfxSieveTap() { playTone(1680 + Math.random() * 180, 0.06, 'sine', 0.08, 980); }
+    function sfxNoise(duration = 0.22, freq = 1800, vol = 0.08) {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const size = Math.floor(audioCtx.sampleRate * duration);
+      const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * 0.55;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.value = freq;
+      filt.Q.value = 1.1;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+      src.start();
+    }
+    function sfxImpact(hard = false) {
+      if (hard) {
+        playTone(320, 0.09, 'square', 0.12, 180);
+        setTimeout(() => playTone(260, 0.07, 'triangle', 0.08, 160), 80);
+      } else {
+        playTone(155, 0.15, 'sine', 0.24, 46);
+        sfxNoise(0.28, 1600, 0.09);
+      }
+    }
+    function sfxFlash(angle) {
+      const f = 320 + ((90 - angle) / 75) * 440;
+      playTone(f, 0.07, 'triangle', 0.07);
+    }
+    function sfxStamp() {
+      playTone(145, 0.11, 'triangle', 0.22, 48);
+      setTimeout(() => playTone(523.25, 0.1, 'sine', 0.1), 80);
+      setTimeout(() => playTone(659.25, 0.16, 'sine', 0.1), 160);
+    }
+
+    // =========================================================================
+    // 2. STEP DATA
+    // =========================================================================
+    const STEPS = [
+      {
+        badge: 'ขั้นที่ 1/5 • 00–05 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 00–05 นาที (เตรียมกระบะแป้ง)',
+        title: 'ปาดแป้งข้าวจ้าวให้ฟูหนา 3–4 ซม. & เคาะกระชอนร่อนผงโกโก้บางๆ',
+        text: 'ลองกดปุ่มด้านบนเพื่อเทียบระหว่าง “ปาดแป้งฟู” กับ “กดอัดแน่น (ห้ามทำ)” จากนั้นกดเคาะกระชอนร่อนผงโกโก้บางๆ แค่พอตัดสีกับแป้งขาวครับ',
+        caution: '❌ ห้ามกดอัดแป้งให้แน่น และห้ามโรยโกโก้หนาเกินไป เพราะจะกลบรอยแฉกแป้งขาว',
+        tip: false
+      },
+      {
+        badge: 'ขั้นที่ 2/5 • 05–10 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 05–10 นาที (หย่อนตรง 90°)',
+        title: 'หย่อนลูกแก้วลงตรงๆ มุม 90° — รอยแฉกกระจายสมมาตร 360°',
+        text: 'กดปล่อยลูกแก้วลงตรงๆ กลางกระบะ หรือลองสลับความสูงต่ำ–สูงเพื่อเทียบขนาดหลุม สังเกตทั้งภาพตัดขวางและมุมมองด้านบน แป้งขาวจะกระจายสมมาตรรอบทิศทาง 360° ครับ',
+        caution: '✅ ไม่ต้องใช้ไม้เมตรวัดเป๊ะๆ แค่เทียบความสูงระดับเอวกับระดับอกก็เห็นความต่างชัดเจน',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 3/5 • 10–15 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 10–15 นาที (ปาเฉียง 20°–30°)',
+        title: 'โยนลูกแก้วเฉียง 25° — เกิด “เขตว่าง (Forbidden Zone)” ด้านหลังหลุม',
+        text: 'กดโยนเฉียงจากซ้ายไปขวา แป้งขาวจะพุ่งเป็นรูปพัดไปข้างหน้า ทิ้ง “เขตว่าง” สีน้ำตาลเข้มไว้ด้านหลังหลุม ลองกดเปิดกรอบชี้เขตว่างเพื่อใช้สอนเด็กไขคดีหาทิศทางอุกกาบาตได้เลยครับ',
+        caution: '🔍 คีย์ไขคดี: เขตว่างสีน้ำตาลเข้มอยู่ด้านไหน แปลว่าอุกกาบาตพุ่งมาจากทิศนั้น!',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 4/5 • 15–23 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 15–23 นาที (ไฟแฟลชมุม 90° vs 15°)',
+        title: 'เทียบแสงตั้งฉาก 90° (หลุมแบน) กับแสงมุมต่ำ 15° (เงา 3 มิติคมชัด)',
+        text: 'เลื่อนแถบปรับมุมไฟแฟลชมือถือลงจาก 90° ชิดขอบกระบะที่ 15° ได้เลยครับ สังเกตว่าแม้ห้องเรียนจะเปิดไฟสว่างปกติ แสงมุมต่ำก็ทำให้ขอบหลุมเกิดเงายาวคมชัดเหมือนผิวพระจันทร์ข้างขึ้น–ข้างแรม',
+        caution: '💡 ย้ำเด็กคว่ำด้านไฟแฟลชลงและวางแนบขอบกระบะสีฟ้า จะเห็นเงา 3 มิติชัดที่สุด',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 5/5 • 23–30 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 23–30 นาที (เก็บลูกแก้ว & ปิดฐานหน้าประตู)',
+        title: 'หยิบลูกแก้วขึ้นตรงๆ เบามือ + เช็ดทิชชูเปียกหน้าประตูแลกปั๊มตรา',
+        text: 'ลองกดเทียบวิธี “หยิบขึ้นตรงๆ” กับ “คุ้ยแป้ง (ขอบหลุมพัง)” จากนั้นกดปุ่มเช็ดมือและปั๊มตราพาสปอร์ตที่จุดเช็ดมือหน้าประตู เพื่อป้องกันแป้งติดมือเด็กไปเปื้อนฐานอื่นครับ',
+        caution: '🧼 เผื่อเวลา 2 นาทีสุดท้ายเสมอ: เช็ดมือสะอาด → ทิ้งถังขยะ → ปั๊มตราพาสปอร์ต',
+        tip: true
+      }
+    ];
+
+    // =========================================================================
+    // 3. SIMULATION STATE
+    // =========================================================================
+    const state = {
+      step: 0,
+      tick: 0,
+      time: 0,
+      // Step 1
+      flourPacked: false, // false = fluffy (good), true = packed hard (bad)
+      cocoaLevel: 0.2,    // 0..1
+      sieveAnim: 0,
+      spatulaAnim: 0,
+      // Step 2
+      dropHeight: 'high', // 'low' | 'high'
+      marble: { x: 450, y: 120, vx: 0, vy: 0, active: false, impacted: false, bounced: false, mode: 'straight', scale: 1, color: 'multi' },
+      particles: [],
+      // Step 3
+      showForbiddenHighlight: true,
+      // Step 4
+      flashAngle: 90,
+      // Step 5
+      pickupMode: 'idle', // 'idle' | 'good' | 'bad'
+      liftProgress: 0,
+      cleanedAndStamped: false,
+      stampAnim: 0,
+      // Auto-play
+      autoPlaying: false,
+      autoTimer: null,
+      // Typewriter
+      twText: '',
+      twIdx: 0,
+      twAcc: 0,
+      talking: false
+    };
+
+    // Pre-generate rich flour granules & cocoa speckles for 64-bit texture
+    const flourDots = [];
+    for (let i = 0; i < 420; i++) {
+      flourDots.push({
+        u: Math.random(),
+        v: Math.random(),
+        r: 1 + Math.random() * 2.4,
+        c: Math.random() > 0.5 ? 'rgba(203,213,225,0.55)' : 'rgba(241,245,249,0.75)'
+      });
+    }
+
+    // =========================================================================
+    // 4. 64-BIT EINSTEIN ILLUSTRATED PORTRAIT (128x128 Smooth Shaded)
+    // =========================================================================
+    const eCanvas = document.getElementById('einsteinMini');
+    const eCtx = eCanvas.getContext('2d');
+
+    function drawEinsteinPortrait64(talking, blink) {
+      eCtx.clearRect(0, 0, 128, 128);
+      const bg = eCtx.createRadialGradient(64, 52, 12, 64, 64, 72);
+      bg.addColorStop(0, '#f0f9ff');
+      bg.addColorStop(1, '#7dd3fc');
+      eCtx.fillStyle = bg;
+      eCtx.fillRect(0, 0, 128, 128);
+
+      // Soft back fluffy white hair
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.arc(64, 48, 42, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#f1f5f9';
+      eCtx.beginPath();
+      eCtx.arc(36, 46, 22, 0, Math.PI * 2);
+      eCtx.arc(92, 46, 22, 0, Math.PI * 2);
+      eCtx.arc(64, 30, 26, 0, Math.PI * 2);
+      eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath();
+      eCtx.arc(42, 36, 15, 0, Math.PI * 2);
+      eCtx.arc(86, 36, 15, 0, Math.PI * 2);
+      eCtx.arc(64, 24, 18, 0, Math.PI * 2);
+      eCtx.fill();
+
+      // Tweed Jacket & Knit Vest
+      const jg = eCtx.createLinearGradient(0, 82, 0, 128);
+      jg.addColorStop(0, '#855833');
+      jg.addColorStop(1, '#5c381a');
+      eCtx.fillStyle = jg;
+      eCtx.beginPath(); eCtx.roundRect(16, 84, 96, 46, 20); eCtx.fill();
+      // Beige vest
+      eCtx.fillStyle = '#d6c0a1';
+      eCtx.beginPath(); eCtx.moveTo(42, 84); eCtx.lineTo(86, 84); eCtx.lineTo(80, 128); eCtx.lineTo(48, 128); eCtx.closePath(); eCtx.fill();
+      // Cream collar
+      eCtx.fillStyle = '#fffbeb';
+      eCtx.beginPath(); eCtx.moveTo(46, 84); eCtx.lineTo(64, 106); eCtx.lineTo(82, 84); eCtx.closePath(); eCtx.fill();
+
+      // Neck & Face with 3D lighting
+      eCtx.fillStyle = '#e5a87c';
+      eCtx.fillRect(54, 74, 20, 16);
+      const fg = eCtx.createRadialGradient(58, 48, 8, 64, 56, 34);
+      fg.addColorStop(0, '#ffedd5');
+      fg.addColorStop(0.75, '#f6c397');
+      fg.addColorStop(1, '#dc9b6c');
+      eCtx.fillStyle = fg;
+      eCtx.beginPath(); eCtx.roundRect(38, 32, 52, 52, 22); eCtx.fill();
+
+      // Warm cheeks
+      eCtx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+      eCtx.beginPath(); eCtx.arc(48, 62, 7, 0, Math.PI * 2); eCtx.arc(80, 62, 7, 0, Math.PI * 2); eCtx.fill();
+
+      // Eyebrows
+      eCtx.fillStyle = '#f8fafc';
+      eCtx.beginPath(); eCtx.roundRect(44, 46, 14, 4, 2); eCtx.roundRect(70, 46, 14, 4, 2); eCtx.fill();
+
+      // Eyes
+      if (blink) {
+        eCtx.strokeStyle = '#1e293b'; eCtx.lineWidth = 3;
+        eCtx.beginPath(); eCtx.moveTo(46, 55); eCtx.lineTo(56, 55); eCtx.moveTo(72, 55); eCtx.lineTo(82, 55); eCtx.stroke();
+      } else {
+        eCtx.fillStyle = '#1e293b';
+        eCtx.beginPath(); eCtx.arc(51, 55, 4.2, 0, Math.PI * 2); eCtx.arc(77, 55, 4.2, 0, Math.PI * 2); eCtx.fill();
+        eCtx.fillStyle = '#ffffff';
+        eCtx.beginPath(); eCtx.arc(49.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.arc(75.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.fill();
+      }
+
+      // Nose
+      eCtx.fillStyle = '#d99566';
+      eCtx.beginPath(); eCtx.arc(64, 62, 4.5, 0, Math.PI * 2); eCtx.fill();
+
+      // Mouth (animated)
+      if (talking && Math.floor(state.time * 10) % 2 === 0) {
+        eCtx.fillStyle = '#7f1d1d';
+        eCtx.beginPath(); eCtx.ellipse(64, 75, 7, 4.5, 0, 0, Math.PI * 2); eCtx.fill();
+      } else {
+        eCtx.strokeStyle = '#9a3412'; eCtx.lineWidth = 2.5;
+        eCtx.beginPath(); eCtx.arc(64, 72, 7, 0.15 * Math.PI, 0.85 * Math.PI); eCtx.stroke();
+      }
+
+      // Iconic big white mustache
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.roundRect(42, 66, 44, 11, 5); eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath(); eCtx.roundRect(41, 64, 46, 10, 5); eCtx.fill();
+    }
+
+    // =========================================================================
+    // 5. 64-BIT HD CANVAS ENGINE (1280 x 720)
+    // =========================================================================
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const calloutLayer = document.getElementById('calloutLayer');
+    const pipHeader = document.getElementById('pipHeader');
+
+    function drawClassroomBG64() {
+      // Bright sunlit Thai classroom wall
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, 470);
+      wallGrad.addColorStop(0, '#fffdf5');
+      wallGrad.addColorStop(0.65, '#fef6e0');
+      wallGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, 1280, 475);
+
+      // Lower painted wall trim
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(0, 315, 1280, 160);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, 312, 1280, 6);
+
+      // Bright Daylight Classroom Windows (Left)
+      const winX = 36, winY = 44, winW = 240, winH = 212;
+      const skyG = ctx.createLinearGradient(0, winY, 0, winY + winH);
+      skyG.addColorStop(0, '#38bdf8');
+      skyG.addColorStop(0.65, '#bae6fd');
+      skyG.addColorStop(1, '#dcfce7');
+      ctx.fillStyle = skyG;
+      ctx.beginPath(); ctx.roundRect(winX, winY, winW, winH, 6); ctx.fill();
+
+      // Lush trees outside window
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(winX + 55, winY + 180, 52, 0, Math.PI * 2);
+      ctx.arc(winX + 135, winY + 170, 64, 0, Math.PI * 2);
+      ctx.arc(winX + 205, winY + 188, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(winX + 125, winY + 155, 38, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Window frame + specular glass streak
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(winX + 20, winY); ctx.lineTo(winX + 80, winY);
+      ctx.lineTo(winX + 25, winY + winH); ctx.lineTo(winX, winY + winH);
+      ctx.closePath(); ctx.fill();
+
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 9;
+      ctx.strokeRect(winX, winY, winW, winH);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(winX + winW / 2, winY); ctx.lineTo(winX + winW / 2, winY + winH);
+      ctx.moveTo(winX, winY + winH * 0.52); ctx.lineTo(winX + winW, winY + winH * 0.52);
+      ctx.stroke();
+
+      // Chalkboard in background
+      const cbX = 320, cbY = 52, cbW = 500, cbH = 196;
+      const cbGrad = ctx.createLinearGradient(cbX, cbY, cbX, cbY + cbH);
+      cbGrad.addColorStop(0, '#14532d');
+      cbGrad.addColorStop(1, '#166534');
+      ctx.fillStyle = cbGrad;
+      ctx.fillRect(cbX, cbY, cbW, cbH);
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 10;
+      ctx.strokeRect(cbX, cbY, cbW, cbH);
+      // Soft chalk moon sketch on board
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.beginPath(); ctx.arc(cbX + 68, cbY + 74, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#155e30';
+      ctx.beginPath(); ctx.arc(cbX + 78, cbY + 68, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(220, 252, 231, 0.5)'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cbX + 115, cbY + 60); ctx.lineTo(cbX + 250, cbY + 60);
+      ctx.moveTo(cbX + 115, cbY + 86); ctx.lineTo(cbX + 210, cbY + 86);
+      ctx.stroke();
+
+      // Warm wooden desk with clear plastic sheet cover (64-bit wood shading)
+      const deskGrad = ctx.createLinearGradient(0, 472, 0, 720);
+      deskGrad.addColorStop(0, '#d98a47');
+      deskGrad.addColorStop(0.12, '#c27438');
+      deskGrad.addColorStop(1, '#8f4d1e');
+      ctx.fillStyle = deskGrad;
+      ctx.fillRect(0, 472, 1280, 248);
+
+      // Desk top bevel highlight
+      ctx.fillStyle = '#f3b778';
+      ctx.fillRect(0, 472, 1280, 7);
+
+      // Subtle wood grain lines
+      ctx.strokeStyle = 'rgba(92, 45, 12, 0.22)';
+      ctx.lineWidth = 2;
+      for (let y = 496; y < 715; y += 22) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(360, y + 4, 820, y - 5, 1280, y + 2);
+        ctx.stroke();
+      }
+
+      // Glossy clear plastic sheet reflections
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(80, 472); ctx.lineTo(220, 472); ctx.lineTo(130, 720); ctx.lineTo(-10, 720);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(760, 472); ctx.lineTo(830, 472); ctx.lineTo(750, 720); ctx.lineTo(680, 720);
+      ctx.closePath(); ctx.fill();
+    }
+
+    function drawSwirledMarble64(cx, cy, r = 18, colorMode = 'multi') {
+      ctx.save();
+      // Contact shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath(); ctx.ellipse(cx + 2, cy + r * 0.85, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Main 3D glass sphere gradient
+      const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+      if (colorMode === 'blue') {
+        g.addColorStop(0, '#93c5fd');
+        g.addColorStop(0.55, '#2563eb');
+        g.addColorStop(1, '#1e3a8a');
+      } else {
+        g.addColorStop(0, '#6ee7b7');
+        g.addColorStop(0.55, '#059669');
+        g.addColorStop(1, '#064e3b');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+      // Internal colorful cat's-eye ribbon swirl
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = colorMode === 'blue' ? '#e0f2fe' : '#fde047';
+      ctx.lineWidth = r * 0.36;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.7, cy + r * 0.2);
+      ctx.quadraticCurveTo(cx, cy - r * 0.45, cx + r * 0.7, cy + r * 0.15);
+      ctx.stroke();
+
+      ctx.strokeStyle = colorMode === 'blue' ? '#38bdf8' : '#f43f5e';
+      ctx.lineWidth = r * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.6, cy + r * 0.45);
+      ctx.quadraticCurveTo(cx + r * 0.1, cy, cx + r * 0.65, cy - r * 0.35);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp specular glass reflection
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath(); ctx.ellipse(cx - r * 0.32, cy - r * 0.34, r * 0.28, r * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCutawayTray64(opts = {}) {
+      const {
+        cocoa = 1,
+        packed = false,
+        craterMode = 'none', // 'none' | 'straight' | 'oblique' | 'ruined'
+        craterScale = 1,
+        lightAngle = 90,
+        showMarble = false,
+        marbleColor = 'multi',
+        marbleLiftY = 0
+      } = opts;
+
+      const tx = 96, ty = 416, tw = 714, th = 236;
+      const flourTop = packed ? 516 : 490; // Packed flour sinks lower & denser
+      const flourBottom = ty + th - 26;
+      const cx = tx + tw / 2; // 453
+
+      // Soft cast shadow under tray
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath(); ctx.roundRect(tx + 12, ty + th - 4, tw - 8, 22, 12); ctx.fill();
+
+      // Tray interior back wall (sky blue gradient)
+      const backG = ctx.createLinearGradient(0, ty, 0, ty + th);
+      backG.addColorStop(0, '#0369a1');
+      backG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = backG;
+      ctx.beginPath(); ctx.roundRect(tx + 14, ty + 10, tw - 28, th - 28, 10); ctx.fill();
+
+      // Fluffy vs Packed Rice Flour Body
+      const flourG = ctx.createLinearGradient(0, flourTop, 0, flourBottom);
+      if (packed) {
+        flourG.addColorStop(0, '#e2e8f0');
+        flourG.addColorStop(0.5, '#cbd5e1');
+        flourG.addColorStop(1, '#94a3b8');
+      } else {
+        flourG.addColorStop(0, '#ffffff');
+        flourG.addColorStop(0.7, '#f8fafc');
+        flourG.addColorStop(1, '#dbe4ee');
+      }
+      ctx.fillStyle = flourG;
+      ctx.fillRect(tx + 20, flourTop, tw - 40, flourBottom - flourTop);
+
+      // Granular texture inside flour
+      for (let i = 0; i < flourDots.length; i++) {
+        const d = flourDots[i];
+        ctx.fillStyle = d.c;
+        ctx.beginPath();
+        ctx.arc(tx + 24 + d.u * (tw - 48), flourTop + 6 + d.v * (flourBottom - flourTop - 12), d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crater Geometry in 64-bit smooth cutaway
+      if (craterMode !== 'none') {
+        const isOblique = craterMode === 'oblique';
+        const isRuined = craterMode === 'ruined';
+        const halfW = (isOblique ? 82 : 76) * craterScale;
+        const depth = (isRuined ? 32 : (isOblique ? 56 : 68)) * craterScale;
+        const rimL = cx - halfW - 14;
+        const rimR = cx + halfW + (isOblique ? 28 : 14);
+
+        if (!isRuined) {
+          // Smooth raised fluffy flour rims
+          const drawRim = (rx, rw, rh) => {
+            const rg = ctx.createLinearGradient(rx, flourTop - rh, rx, flourTop + 6);
+            rg.addColorStop(0, '#ffffff');
+            rg.addColorStop(1, '#e2e8f0');
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.moveTo(rx - rw, flourTop + 2);
+            ctx.quadraticCurveTo(rx, flourTop - rh * 1.85, rx + rw, flourTop + 2);
+            ctx.closePath();
+            ctx.fill();
+          };
+          drawRim(rimL, 42 * craterScale, 20 * craterScale);
+          drawRim(rimR, (isOblique ? 62 : 42) * craterScale, (isOblique ? 28 : 20) * craterScale);
+        } else {
+          // Messy collapsed flour mounds when poked with fingers
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.moveTo(cx - 120, flourTop + 4);
+          ctx.quadraticCurveTo(cx - 60, flourTop - 12, cx - 20, flourTop + 14);
+          ctx.quadraticCurveTo(cx + 35, flourTop - 16, cx + 115, flourTop + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Carve smooth parabolic crater bowl
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, flourTop - 4);
+        ctx.quadraticCurveTo(cx + (isOblique ? 14 : 0), flourTop + depth * 1.85, cx + halfW, flourTop - 4);
+        ctx.closePath();
+        const bowlG = ctx.createLinearGradient(cx - halfW, flourTop, cx + halfW, flourTop + depth);
+        bowlG.addColorStop(0, '#94a3b8');
+        bowlG.addColorStop(0.5, '#e2e8f0');
+        bowlG.addColorStop(1, '#ffffff');
+        ctx.fillStyle = bowlG;
+        ctx.fill();
+
+        // Dynamic 3D shadow inside crater bowl (from Step 4 flashlight on the LEFT)
+        const shadowFactor = Math.max(0, (90 - lightAngle) / 75);
+        if (shadowFactor > 0.04) {
+          ctx.clip();
+          const sw = halfW * 2 * (0.18 + shadowFactor * 0.72);
+          const shG = ctx.createLinearGradient(cx - halfW, flourTop, cx - halfW + sw, flourTop);
+          shG.addColorStop(0, `rgba(15, 23, 42, ${0.18 + shadowFactor * 0.62})`);
+          shG.addColorStop(0.85, `rgba(15, 23, 42, ${0.12 + shadowFactor * 0.45})`);
+          shG.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = shG;
+          ctx.fillRect(cx - halfW - 6, flourTop - 10, sw + 10, depth + 30);
+        }
+        ctx.restore();
+
+        // Outer long cast shadow to the right of the right rim when angle is low!
+        if (shadowFactor > 0.08 && !isRuined) {
+          const castLen = shadowFactor * 210;
+          const sg = ctx.createLinearGradient(rimR + 18, flourTop, rimR + 18 + castLen, flourTop);
+          sg.addColorStop(0, `rgba(15, 23, 42, ${0.15 + shadowFactor * 0.48})`);
+          sg.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(rimR + 18, flourTop - 5, castLen, 14);
+        }
+      }
+
+      // Paper-thin Dark Brown Cocoa Powder Surface Layer
+      if (cocoa > 0.01) {
+        const alpha = Math.min(0.95, cocoa);
+        for (let x = tx + 22; x < tx + tw - 22; x += 4) {
+          if (craterMode !== 'none' && x > cx - 72 * craterScale && x < cx + 72 * craterScale) continue;
+          if (craterMode === 'oblique' && x > cx + 70 && x < cx + 275 && (x % 8 !== 0)) continue;
+          if (craterMode === 'straight' && Math.abs(x - cx) < 190 && (x % 12 === 0)) continue;
+          ctx.fillStyle = `rgba(92, 51, 23, ${alpha})`;
+          ctx.fillRect(x, flourTop - 4, 4, 5);
+        }
+      }
+
+      // Marble inside crater (or lifted in Step 5)
+      if (showMarble) {
+        const mx = cx + (craterMode === 'oblique' ? 12 : 0);
+        const my = flourTop + (36 * craterScale) - marbleLiftY;
+        drawSwirledMarble64(mx, my, 18, marbleColor);
+      }
+
+      // Translucent acrylic cutaway highlight sheen
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+      ctx.fillRect(tx + 20, ty + 14, tw - 40, th - 40);
+
+      // Foreground Sky-Blue Plastic Tray Walls & Rounded Rim (64-bit volumetric shading)
+      const rimGrad = ctx.createLinearGradient(0, ty - 6, 0, ty + 14);
+      rimGrad.addColorStop(0, '#bae6fd');
+      rimGrad.addColorStop(0.5, '#38bdf8');
+      rimGrad.addColorStop(1, '#0284c7');
+
+      // Left & Right walls
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(tx, ty, 20, th);
+      ctx.fillRect(tx + tw - 20, ty, 20, th);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(tx + 4, ty, 6, th);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(tx + tw - 8, ty, 6, th);
+
+      // Bottom wall
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.roundRect(tx, ty + th - 26, tw, 26, [0, 0, 12, 12]); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(tx + 6, ty + th - 22, tw - 12, 8);
+
+      // Top lip
+      ctx.fillStyle = rimGrad;
+      ctx.beginPath(); ctx.roundRect(tx - 8, ty - 6, tw + 16, 18, 9); ctx.fill();
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(tx, ty, tw, th, 10); ctx.stroke();
+    }
+
+    function drawTopDownPiP64(opts = {}) {
+      const { cocoa = 1, craterMode = 'none', craterScale = 1, lightAngle = 90, showForbidden = false } = opts;
+      const bx = 886, by = 24, bw = 368, bh = 282;
+
+      // Glassmorphic shadow & border
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath(); ctx.roundRect(bx + 6, by + 6, bw, bh, 14); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Inner Sky-Blue Tray Top-Down (below HTML header bar)
+      const ix = bx + 12, iy = by + 40, iw = bw - 24, ih = bh - 52;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 10); ctx.fill();
+
+      // Flour interior
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(ix + 10, iy + 10, iw - 20, ih - 20, 6); ctx.fill();
+
+      // Cocoa coating
+      if (cocoa > 0.01) {
+        const cg = ctx.createRadialGradient(ix + iw / 2, iy + ih / 2, 20, ix + iw / 2, iy + ih / 2, iw * 0.65);
+        cg.addColorStop(0, `rgba(92, 51, 23, ${Math.min(0.92, cocoa)})`);
+        cg.addColorStop(1, `rgba(68, 36, 16, ${Math.min(0.95, cocoa)})`);
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.roundRect(ix + 12, iy + 12, iw - 24, ih - 24, 5); ctx.fill();
+      }
+
+      const cx = ix + iw / 2;
+      const cy = iy + ih / 2;
+
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(ix + 12, iy + 12, iw - 24, ih - 24, 5); ctx.clip();
+
+      if (craterMode === 'straight' || craterMode === 'ruined') {
+        // 360° symmetric bright white ejecta rays
+        for (let a = 0; a < 22; a++) {
+          const ang = (a / 22) * Math.PI * 2;
+          const len = (62 + (a % 3) * 26) * craterScale;
+          const rg = ctx.createLinearGradient(cx, cy, cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+          rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+          rg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = rg;
+          ctx.lineWidth = (a % 2 === 0 ? 7 : 3.5) * craterScale;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        // Crater rim & bowl
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, 32 * craterScale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = craterMode === 'ruined' ? '#cbd5e1' : '#e2e8f0';
+        ctx.beginPath(); ctx.arc(cx, cy, 21 * craterScale, 0, Math.PI * 2); ctx.fill();
+        if (craterMode !== 'ruined') drawSwirledMarble64(cx, cy, 11, 'multi');
+      } else if (craterMode === 'oblique') {
+        // Forward fan-shaped white flour spray ONLY to the RIGHT!
+        for (let i = -7; i <= 7; i++) {
+          const ang = (i / 7) * 1.08;
+          const len = (88 + (7 - Math.abs(i)) * 11);
+          const rg = ctx.createLinearGradient(cx, cy, cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+          rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+          rg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = rg;
+          ctx.lineWidth = i % 2 === 0 ? 8 : 4;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        // Highlight Forbidden Zone on LEFT
+        if (showForbidden) {
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.16)';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(cx - 24, cy);
+          ctx.arc(cx - 10, cy, 98, Math.PI * 0.72, Math.PI * 1.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        // Oval crater rim & bowl
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(cx, cy, 34, 27, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.ellipse(cx + 3, cy, 22, 17, 0, 0, Math.PI * 2); ctx.fill();
+        drawSwirledMarble64(cx + 8, cy, 11, 'blue');
+      }
+
+      // Dynamic grazing light shadow in Top-Down view (Step 4)
+      if (craterMode !== 'none' && lightAngle < 85) {
+        const sf = (90 - lightAngle) / 75;
+        const sh = ctx.createRadialGradient(cx + sf * 26, cy, 6, cx + sf * 32, cy, 28 + sf * 34);
+        sh.addColorStop(0, `rgba(15, 23, 42, ${sf * 0.62})`);
+        sh.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = sh;
+        ctx.beginPath(); ctx.ellipse(cx + sf * 26, cy, 26 + sf * 34, 26, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPrepTools64() {
+      // Wooden Spatula (animates when leveling/packing)
+      if (state.spatulaAnim > 0) {
+        const p = Math.sin(state.spatulaAnim * 0.18);
+        const sx = 450 + p * 220;
+        const sy = state.flourPacked ? 488 : 448;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(state.flourPacked ? 0 : 0.15);
+        // Handle
+        const hg = ctx.createLinearGradient(-12, -85, 12, 0);
+        hg.addColorStop(0, '#f59e0b'); hg.addColorStop(1, '#b45309');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.roundRect(-12, -85, 24, 90, 8); ctx.fill();
+        // Blade
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath(); ctx.roundRect(-36, 0, 72, 28, 6); ctx.fill();
+        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.restore();
+      }
+
+      // Stainless-Steel Sieve (animates when tapping cocoa)
+      if (state.sieveAnim > 0 || state.cocoaLevel > 0.2) {
+        const bounce = state.sieveAnim > 0 ? Math.sin(state.tick * 0.9) * 5 : 0;
+        const sx = 450 + (state.sieveAnim > 0 ? Math.sin(state.tick * 0.14) * 190 : 120);
+        const sy = 360 + bounce;
+
+        // Handle
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.roundRect(sx + 56, sy + 6, 86, 12, 5); ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(sx + 56, sy + 8, 82, 4);
+
+        // Sieve bowl
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath(); ctx.arc(sx, sy + 12, 54, 0, Math.PI); ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.ellipse(sx, sy + 12, 56, 11, 0, 0, Math.PI * 2); ctx.stroke();
+
+        // Cocoa inside sieve
+        ctx.fillStyle = '#5c3317';
+        ctx.beginPath(); ctx.ellipse(sx, sy + 14, 46, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Falling cocoa dust when tapping
+        if (state.sieveAnim > 0) {
+          for (let i = 0; i < 26; i++) {
+            const dx = sx - 36 + ((i * 29 + state.tick * 7) % 72);
+            const dy = sy + 42 + ((i * 37 + state.tick * 11) % 85);
+            ctx.fillStyle = 'rgba(92, 51, 23, 0.8)';
+            ctx.beginPath(); ctx.arc(dx, dy, 2.3, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+    }
+
+    function drawSmartphoneFlashlight64(angle) {
+      const t = (90 - angle) / 75; // 0 at 90°, 1 at 15°
+      const pxPos = 453 - t * 340;
+      const pyPos = 260 + t * 145;
+      const rad = (90 - angle) * (Math.PI / 180);
+
+      ctx.save();
+      ctx.translate(pxPos, pyPos);
+      ctx.rotate(-rad);
+
+      // Realistic volumetric white LED cone
+      const coneLen = 280 + t * 240;
+      const coneG = ctx.createLinearGradient(0, 14, 0, coneLen);
+      coneG.addColorStop(0, 'rgba(255, 255, 240, 0.78)');
+      coneG.addColorStop(0.45, 'rgba(255, 252, 225, 0.32)');
+      coneG.addColorStop(1, 'rgba(255, 255, 240, 0)');
+      ctx.fillStyle = coneG;
+      ctx.beginPath();
+      ctx.moveTo(-10, 14);
+      ctx.lineTo(10, 14);
+      ctx.lineTo(125 + t * 80, coneLen);
+      ctx.lineTo(-125 - t * 30, coneLen);
+      ctx.closePath();
+      ctx.fill();
+
+      // Mint-Green Smartphone held face-up so rear LED points DOWN/ACROSS!
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.roundRect(-56, -15, 112, 28, 8); ctx.fill();
+      // Mint-green side chassis
+      const phG = ctx.createLinearGradient(-52, 0, 52, 0);
+      phG.addColorStop(0, '#34d399');
+      phG.addColorStop(0.5, '#a7f3d0');
+      phG.addColorStop(1, '#10b981');
+      ctx.fillStyle = phG;
+      ctx.beginPath(); ctx.roundRect(-52, -10, 104, 19, 6); ctx.fill();
+      // Black glass screen on TOP surface
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-46, -15, 92, 6);
+
+      // Glowing white LED flash on UNDERSIDE
+      const ledG = ctx.createRadialGradient(0, 12, 2, 0, 12, 22);
+      ledG.addColorStop(0, '#ffffff');
+      ledG.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+      ledG.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = ledG;
+      ctx.beginPath(); ctx.arc(0, 12, 22, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawCleanupStation64() {
+      const bx = 886, by = 336, bw = 368, bh = 336;
+      // Card container
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath(); ctx.roundRect(bx + 6, by + 6, bw, bh, 14); ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.stroke();
+
+      // Header band
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, bw - 4, 42, [12, 12, 0, 0]); ctx.fill();
+
+      // Desk surface
+      const dg = ctx.createLinearGradient(0, by + 195, 0, by + bh);
+      dg.addColorStop(0, '#d97706'); dg.addColorStop(1, '#92400e');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.roundRect(bx + 2, by + 195, bw - 4, bh - 197, [0, 0, 12, 12]); ctx.fill();
+
+      // 1. Blue Wet Wipes Pack
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath(); ctx.roundRect(bx + 24, by + 162, 118, 52, 10); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.roundRect(bx + 30, by + 168, 106, 36, 8); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(bx + 62, by + 154, 42, 16, 6); ctx.fill();
+      // White tissue sticking out
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(bx + 76, by + 156);
+      ctx.quadraticCurveTo(bx + 84, by + 120, bx + 102, by + 138);
+      ctx.lineTo(bx + 92, by + 156);
+      ctx.closePath(); ctx.fill();
+
+      // 2. Passport Card + Rubber Stamp
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(bx + 166, by + 192, 104, 62, 6); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(bx + 178, by + 206, 48, 6);
+      ctx.fillRect(bx + 178, by + 220, 36, 6);
+
+      if (state.cleanedAndStamped) {
+        // Red star stamp mark!
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.9)';
+        ctx.beginPath(); ctx.arc(bx + 244, by + 224, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(bx + 244, by + 224, 8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Rubber stamp hovering/pressing
+      const stampY = state.cleanedAndStamped ? (by + 166) : (by + 118 + Math.sin(state.time * 4) * 8);
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.roundRect(bx + 208, stampY - 36, 20, 38, 8); ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(bx + 190, stampY, 56, 18, 5); ctx.fill();
+
+      // 3. Trash Bin
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.roundRect(bx + 292, by + 184, 58, 92, 6); ctx.fill();
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(bx + 298, by + 190, 46, 80);
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(bx + 286, by + 176, 70, 12, 4); ctx.fill();
+      if (state.cleanedAndStamped) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(bx + 312, by + 172, 10, 0, Math.PI * 2); ctx.arc(bx + 328, by + 174, 9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Particle System (White Flour Ejecta Plume)
+    function spawnEjecta64(cx, cy, mode, scale = 1) {
+      state.particles = [];
+      const count = mode === 'oblique' ? 75 : 65;
+      for (let i = 0; i < count; i++) {
+        let vx, vy;
+        if (mode === 'straight') {
+          vx = (Math.random() - 0.5) * 460 * scale;
+          vy = -(130 + Math.random() * 230) * scale;
+        } else {
+          vx = (90 + Math.random() * 410);
+          vy = -(80 + Math.random() * 210);
+        }
+        state.particles.push({
+          x: cx + (Math.random() - 0.5) * 24,
+          y: cy,
+          vx, vy,
+          life: 0.75 + Math.random() * 0.65,
+          r: 2.5 + Math.random() * 4.5,
+          c: Math.random() > 0.25 ? '#ffffff' : '#e2e8f0'
+        });
+      }
+    }
+
+    function updateAndDrawParticles64(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 580 * dt;
+        p.life -= dt;
+        if (p.life <= 0 || p.y > 630) { state.particles.splice(i, 1); continue; }
+        ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Crisp HTML Callout Renderer + Smooth Vector Leader Lines
+    function renderCallouts64(list) {
+      calloutLayer.innerHTML = '';
+      list.forEach(c => {
+        if (c.ax != null && c.ay != null) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(c.ax, c.ay); ctx.lineTo(c.lx, c.ly); ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(c.ax, c.ay, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(c.ax, c.ay, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const el = document.createElement('div');
+        el.className = `callout-tag ${c.variant || 'dark'} ${c.align === 'right' ? 'align-right' : c.align === 'center' ? 'align-center' : ''}`;
+        el.style.left = `${(c.lx / 1280) * 100}%`;
+        el.style.top = `${(c.ly / 720) * 100}%`;
+        el.textContent = c.label;
+        calloutLayer.appendChild(el);
+      });
+    }
+
+    // =========================================================================
+    // 6. STEP ACTIONS & INTERACTIVE CONTROLS (Manual Play in Every Step!)
+    // =========================================================================
+    function launchMarble(mode) {
+      state.particles = [];
+      if (mode === 'straight') {
+        const isHigh = state.dropHeight === 'high';
+        state.marble = {
+          x: 453,
+          y: isHigh ? 95 : 260,
+          vx: 0,
+          vy: isHigh ? 520 : 280,
+          active: true,
+          impacted: false,
+          bounced: false,
+          mode: 'straight',
+          scale: isHigh ? 1.08 : 0.78,
+          color: 'multi'
+        };
+      } else {
+        state.marble = {
+          x: 135,
+          y: 325,
+          vx: 530,
+          vy: 95,
+          active: true,
+          impacted: false,
+          bounced: false,
+          mode: 'oblique',
+          scale: 1.0,
+          color: 'blue'
+        };
+      }
+    }
+
+    const controlsEl = document.getElementById('dynamicControls');
+    const statusChip = document.getElementById('statusChip');
+    const tabBtns = document.querySelectorAll('.step-tab');
+
+    function updateStepUI() {
+      const info = STEPS[state.step];
+      document.getElementById('stageBadge').textContent = info.badge;
+      document.getElementById('rpgSpeaker').textContent = info.speaker;
+      document.getElementById('rpgTitle').textContent = info.title;
+
+      const cautionEl = document.getElementById('rpgCaution');
+      cautionEl.textContent = info.caution;
+      cautionEl.classList.toggle('tip', info.tip);
+
+      tabBtns.forEach((b, i) => b.classList.toggle('active', i === state.step));
+      document.getElementById('prevBtn').disabled = state.step === 0;
+      document.getElementById('nextBtn').disabled = state.step === STEPS.length - 1;
+
+      controlsEl.innerHTML = '';
+
+      if (state.step === 0) {
+        const bFluffy = document.createElement('button');
+        bFluffy.className = 'ctrl-btn' + (!state.flourPacked ? ' active-ok' : '');
+        bFluffy.textContent = '✅ ปาดแป้งฟู (แบบถูก)';
+        bFluffy.onclick = () => {
+          state.flourPacked = false;
+          state.spatulaAnim = 48;
+          sfxNoise(0.25, 1900, 0.08);
+          sfxOk();
+          updateStepUI();
+        };
+
+        const bPacked = document.createElement('button');
+        bPacked.className = 'ctrl-btn' + (state.flourPacked ? ' active-warn' : '');
+        bPacked.textContent = '❌ กดอัดแป้งแน่น (แบบผิด)';
+        bPacked.onclick = () => {
+          state.flourPacked = true;
+          state.spatulaAnim = 42;
+          sfxWarn();
+          updateStepUI();
+        };
+
+        const bCocoa = document.createElement('button');
+        bCocoa.className = 'ctrl-btn' + (state.cocoaLevel >= 0.95 ? ' active-amber' : '');
+        bCocoa.textContent = state.cocoaLevel >= 0.95 ? '🥣 ร่อนโกโก้ครบแล้ว (กดซ้ำได้)' : '🥣 เคาะกระชอนร่อนโกโก้บางๆ';
+        bCocoa.onclick = () => {
+          state.cocoaLevel = state.cocoaLevel >= 0.95 ? 0.35 : Math.min(1, state.cocoaLevel + 0.4);
+          state.sieveAnim = 55;
+          sfxSieveTap();
+          setTimeout(sfxSieveTap, 120);
+          setTimeout(sfxSieveTap, 240);
+          updateStepUI();
+        };
+
+        controlsEl.append(bFluffy, bPacked, bCocoa);
+        statusChip.textContent = state.flourPacked
+          ? '⚠️ แป้งแน่นเกินไป ลูกแก้วจะกระดอน!'
+          : `แป้งฟูพร้อม • โกโก้ ${Math.round(state.cocoaLevel * 100)}%`;
+      }
+      else if (state.step === 1) {
+        const bDrop = document.createElement('button');
+        bDrop.className = 'ctrl-btn active-sky';
+        bDrop.textContent = '⬇️ ปล่อยลูกแก้วตรง 90°';
+        bDrop.onclick = () => { sfxClick(); launchMarble('straight'); updateStepUI(); };
+
+        const bLow = document.createElement('button');
+        bLow.className = 'ctrl-btn' + (state.dropHeight === 'low' ? ' active-amber' : '');
+        bLow.textContent = '📏 ระดับต่ำ (หลุมเล็ก)';
+        bLow.onclick = () => { state.dropHeight = 'low'; launchMarble('straight'); updateStepUI(); };
+
+        const bHigh = document.createElement('button');
+        bHigh.className = 'ctrl-btn' + (state.dropHeight === 'high' ? ' active-amber' : '');
+        bHigh.textContent = '📏 ระดับสูง (หลุมใหญ่)';
+        bHigh.onclick = () => { state.dropHeight = 'high'; launchMarble('straight'); updateStepUI(); };
+
+        controlsEl.append(bDrop, bLow, bHigh);
+        statusChip.textContent = state.dropHeight === 'high' ? '🎯 ปล่อยสูง → หลุมใหญ่สมมาตร 360°' : '🎯 ปล่อยต่ำ → หลุมเล็กสมมาตร 360°';
+      }
+      else if (state.step === 2) {
+        const bToss = document.createElement('button');
+        bToss.className = 'ctrl-btn active-sky';
+        bToss.textContent = '↗️ โยนลูกแก้วเฉียง 25°';
+        bToss.onclick = () => { sfxClick(); launchMarble('oblique'); updateStepUI(); };
+
+        const bZone = document.createElement('button');
+        bZone.className = 'ctrl-btn' + (state.showForbiddenHighlight ? ' active-amber' : '');
+        bZone.textContent = state.showForbiddenHighlight ? '🔍 ซ่อนกรอบเขตว่าง' : '🔍 เน้นกรอบเขตว่าง (Forbidden Zone)';
+        bZone.onclick = () => { state.showForbiddenHighlight = !state.showForbiddenHighlight; sfxOk(); updateStepUI(); };
+
+        controlsEl.append(bToss, bZone);
+        statusChip.textContent = '☄️ เขตว่างด้านซ้าย = ทิศอุกกาบาตพุ่งมา';
+      }
+      else if (state.step === 3) {
+        const wrap = document.createElement('div');
+        wrap.className = 'slider-wrap';
+        wrap.innerHTML = `<span>🔦 มุมไฟแฟลช: <strong id="angleLabel" style="color:#38bdf8">${Math.round(state.flashAngle)}°</strong></span><input id="angleSlider" type="range" min="15" max="90" value="${Math.round(state.flashAngle)}" />`;
+        const slider = wrap.querySelector('#angleSlider');
+        slider.oninput = (e) => {
+          state.flashAngle = Number(e.target.value);
+          wrap.querySelector('#angleLabel').textContent = `${Math.round(state.flashAngle)}°`;
+          statusChip.textContent = state.flashAngle <= 30 ? '🌗 เงา 3 มิติคมชัด!' : (state.flashAngle >= 75 ? '☀️ แสงตรง หลุมดูแบน' : `มุมแสง ${Math.round(state.flashAngle)}°`);
+          sfxFlash(state.flashAngle);
+        };
+
+        const b90 = document.createElement('button');
+        b90.className = 'ctrl-btn' + (state.flashAngle >= 80 ? ' active-sky' : '');
+        b90.textContent = '☀️ 90° (แบน ไร้เงา)';
+        b90.onclick = () => { state.flashAngle = 90; sfxFlash(90); updateStepUI(); };
+
+        const b15 = document.createElement('button');
+        b15.className = 'ctrl-btn' + (state.flashAngle <= 20 ? ' active-amber' : '');
+        b15.textContent = '🌗 15° (ชิดขอบ เงา 3D)';
+        b15.onclick = () => { state.flashAngle = 15; sfxFlash(15); updateStepUI(); };
+
+        controlsEl.append(wrap, b90, b15);
+        statusChip.textContent = state.flashAngle <= 30 ? '🌗 เงา 3 มิติคมชัด!' : '☀️ ส่องตรง 90° หลุมดูแบน';
+      }
+      else if (state.step === 4) {
+        const bGood = document.createElement('button');
+        bGood.className = 'ctrl-btn' + (state.pickupMode === 'good' ? ' active-ok' : '');
+        bGood.textContent = '🤏 หยิบลูกแก้วขึ้นตรงๆ (ถูก)';
+        bGood.onclick = () => { state.pickupMode = 'good'; state.liftProgress = 0; sfxOk(); updateStepUI(); };
+
+        const bBad = document.createElement('button');
+        bBad.className = 'ctrl-btn' + (state.pickupMode === 'bad' ? ' active-warn' : '');
+        bBad.textContent = '⚠️ เอานิ้วคุ้ยแป้ง (ขอบพัง!)';
+        bBad.onclick = () => { state.pickupMode = 'bad'; state.liftProgress = 0; sfxWarn(); updateStepUI(); };
+
+        const bStamp = document.createElement('button');
+        bStamp.className = 'ctrl-btn' + (state.cleanedAndStamped ? ' active-ok' : '');
+        bStamp.textContent = state.cleanedAndStamped ? '✅ เช็ดมือ & ปั๊มตราแล้ว' : '🧼 เช็ดทิชชูเปียก + ปั๊มตรา';
+        bStamp.onclick = () => { state.cleanedAndStamped = true; sfxStamp(); updateStepUI(); };
+
+        controlsEl.append(bGood, bBad, bStamp);
+        statusChip.textContent = state.cleanedAndStamped ? '🛂 พร้อมส่งเด็กไปฐานถัดไป!' : 'ลองกดเก็บลูกแก้วและเช็ดมือ';
+      }
+    }
+
+    function goToStep(idx, fromAuto = false) {
+      if (!fromAuto) stopAutoPlay();
+      state.step = Math.max(0, Math.min(STEPS.length - 1, idx));
+      state.particles = [];
+
+      // Start typewriter
+      state.twText = STEPS[state.step].text;
+      state.twIdx = 0;
+      state.twAcc = 0;
+      state.talking = true;
+      document.getElementById('rpgText').textContent = '';
+
+      // Initialize step visuals cleanly
+      if (state.step === 0) {
+        state.flourPacked = false;
+        state.cocoaLevel = 0.25;
+        state.spatulaAnim = 40;
+      } else if (state.step === 1) {
+        state.cocoaLevel = 1;
+        launchMarble('straight');
+      } else if (state.step === 2) {
+        state.cocoaLevel = 1;
+        launchMarble('oblique');
+      } else if (state.step === 3) {
+        state.cocoaLevel = 1;
+        state.flashAngle = 90;
+      } else if (state.step === 4) {
+        state.cocoaLevel = 1;
+        state.pickupMode = 'good';
+        state.liftProgress = 0;
+        state.cleanedAndStamped = false;
+      }
+
+      playTone(480 + state.step * 65, 0.07, 'triangle', 0.09);
+      updateStepUI();
+    }
+
+    // =========================================================================
+    // 7. MAIN 60 FPS RENDER LOOP
+    // =========================================================================
+    let lastTs = 0;
+    function loop(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      state.tick++;
+      state.time += dt;
+
+      // Typewriter animation
+      if (state.talking) {
+        state.twAcc += dt;
+        while (state.twAcc >= 0.02 && state.twIdx < state.twText.length) {
+          state.twAcc -= 0.02;
+          state.twIdx++;
+          document.getElementById('rpgText').textContent = state.twText.slice(0, state.twIdx);
+        }
+        if (state.twIdx >= state.twText.length) state.talking = false;
+      }
+
+      // Timers
+      if (state.sieveAnim > 0) state.sieveAnim--;
+      if (state.spatulaAnim > 0) state.spatulaAnim--;
+
+      // Clear & draw background
+      ctx.clearRect(0, 0, 1280, 720);
+      drawClassroomBG64();
+
+      const callouts = [];
+
+      if (state.step === 0) {
+        pipHeader.textContent = 'มุมมองด้านบน (Top-Down) : ผิวกระบะ';
+        drawCutawayTray64({ cocoa: state.cocoaLevel, packed: state.flourPacked, craterMode: 'none' });
+        drawPrepTools64();
+        drawTopDownPiP64({ cocoa: state.cocoaLevel, craterMode: 'none' });
+
+        callouts.push({
+          ax: 320, ay: 545, lx: 40, ly: 345,
+          label: state.flourPacked ? '❌ แป้งถูกกดอัดแน่น (ห้ามทำ!)' : '✅ แป้งข้าวจ้าวฟูหนา 3–4 ซม.',
+          variant: state.flourPacked ? 'warn' : 'ok'
+        });
+        callouts.push({
+          ax: 640, ay: 486, lx: 855, ly: 385,
+          label: `ชั้นผงโกโก้บางๆ (${Math.round(state.cocoaLevel * 100)}%)`,
+          variant: 'dark'
+        });
+      }
+      else if (state.step === 1) {
+        pipHeader.textContent = 'มุมมองด้านบน : กระจายสมมาตร 360°';
+        if (state.marble.active && !state.marble.impacted) {
+          state.marble.y += state.marble.vy * dt;
+          state.marble.vy += 860 * dt;
+          if (state.marble.y >= 516) {
+            state.marble.impacted = true;
+            state.marble.active = false;
+            sfxImpact(false);
+            spawnEjecta64(453, 490, 'straight', state.marble.scale);
+          }
+        }
+        drawCutawayTray64({
+          cocoa: 1,
+          craterMode: state.marble.impacted ? 'straight' : 'none',
+          craterScale: state.marble.scale,
+          showMarble: state.marble.impacted,
+          marbleColor: 'multi'
+        });
+        if (state.marble.active) {
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath(); ctx.moveTo(453, 90); ctx.lineTo(453, 488); ctx.stroke();
+          ctx.setLineDash([]);
+          drawSwirledMarble64(state.marble.x, state.marble.y, 18, 'multi');
+        }
+        updateAndDrawParticles64(dt);
+        drawTopDownPiP64({
+          cocoa: 1,
+          craterMode: state.marble.impacted ? 'straight' : 'none',
+          craterScale: state.marble.scale
+        });
+
+        if (state.marble.impacted) {
+          callouts.push({ ax: 453, ay: 472, lx: 46, ly: 332, label: 'หย่อนตรง 90° → แฉกกระจายสมมาตร 360°', variant: 'highlight' });
+          callouts.push({ ax: 1070, ay: 185, lx: 1070, ly: 340, label: 'หลุมกลม & รอยแป้งขาวรอบทิศ', variant: 'dark', align: 'center' });
+        }
+      }
+      else if (state.step === 2) {
+        pipHeader.textContent = 'มุมมองด้านบน : เขตว่าง (Forbidden Zone)';
+        if (state.marble.active && !state.marble.impacted) {
+          state.marble.x += state.marble.vx * dt;
+          state.marble.y += state.marble.vy * dt;
+          state.marble.vy += 320 * dt;
+          if (state.marble.x >= 458 || state.marble.y >= 510) {
+            state.marble.impacted = true;
+            state.marble.active = false;
+            sfxImpact(false);
+            spawnEjecta64(462, 490, 'oblique', 1);
+          }
+        }
+        drawCutawayTray64({
+          cocoa: 1,
+          craterMode: state.marble.impacted ? 'oblique' : 'none',
+          showMarble: state.marble.impacted,
+          marbleColor: 'blue'
+        });
+        if (state.marble.active) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath(); ctx.moveTo(128, 322); ctx.lineTo(460, 492); ctx.stroke();
+          ctx.setLineDash([]);
+          drawSwirledMarble64(state.marble.x, state.marble.y, 18, 'blue');
+        }
+        updateAndDrawParticles64(dt);
+        drawTopDownPiP64({
+          cocoa: 1,
+          craterMode: state.marble.impacted ? 'oblique' : 'none',
+          showForbidden: state.showForbiddenHighlight
+        });
+
+        if (state.marble.impacted) {
+          callouts.push({ ax: 275, ay: 486, lx: 38, ly: 335, label: 'เขตว่างสีน้ำตาล (ทิศอุกกาบาตพุ่งมา)', variant: 'highlight' });
+          callouts.push({ ax: 635, ay: 472, lx: 855, ly: 392, label: 'รอยพัดแป้งขาวพุ่งไปข้างหน้า', variant: 'dark' });
+          callouts.push({ ax: 965, ay: 185, lx: 1070, ly: 340, label: '⬅️ ด้านหลังหลุมไม่มีแป้งขาวกระเด็น', variant: 'highlight', align: 'center' });
+        }
+      }
+      else if (state.step === 3) {
+        pipHeader.textContent = `มุมมองด้านบน : แสงมุม ${Math.round(state.flashAngle)}°`;
+        drawCutawayTray64({
+          cocoa: 1,
+          craterMode: 'straight',
+          lightAngle: state.flashAngle,
+          showMarble: true,
+          marbleColor: 'multi'
+        });
+        drawSmartphoneFlashlight64(state.flashAngle);
+        drawTopDownPiP64({ cocoa: 1, craterMode: 'straight', lightAngle: state.flashAngle });
+
+        if (state.flashAngle > 65) {
+          callouts.push({ ax: 453, ay: 492, lx: 50, ly: 338, label: 'มุม 90° → แสงตรง หลุมดูแบนไร้เงา', variant: 'dark' });
+        } else {
+          callouts.push({ ax: 120, ay: 405, lx: 40, ly: 292, label: 'มือถือชิดขอบกระบะ', variant: 'dark' });
+          callouts.push({ ax: 605, ay: 488, lx: 855, ly: 388, label: `เงา 3 มิติยาวคมชัด (มุม ${Math.round(state.flashAngle)}°)`, variant: 'highlight' });
+        }
+      }
+      else if (state.step === 4) {
+        pipHeader.textContent = 'มุมมองด้านบน : สภาพหลุมหลังเก็บลูกแก้ว';
+        if (state.pickupMode === 'good') {
+          state.liftProgress = Math.min(1, state.liftProgress + dt * 0.9);
+        }
+        const liftY = state.pickupMode === 'good' ? state.liftProgress * 125 : 0;
+        const ruined = state.pickupMode === 'bad';
+
+        drawCutawayTray64({
+          cocoa: 1,
+          craterMode: ruined ? 'ruined' : 'straight',
+          showMarble: !ruined,
+          marbleColor: 'multi',
+          marbleLiftY: liftY
+        });
+
+        // Einstein's hand lifting marble cleanly
+        if (!ruined) {
+          const hx = 453, hy = 526 - liftY;
+          ctx.fillStyle = '#f6c397';
+          ctx.beginPath(); ctx.roundRect(hx - 14, hy - 74, 28, 48, 10); ctx.fill();
+          ctx.fillStyle = '#e5a87c';
+          ctx.beginPath(); ctx.roundRect(hx - 18, hy - 34, 12, 26, 5); ctx.roundRect(hx + 6, hy - 34, 12, 26, 5); ctx.fill();
+          ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        drawTopDownPiP64({ cocoa: 1, craterMode: ruined ? 'ruined' : 'straight' });
+        drawCleanupStation64();
+
+        callouts.push({
+          ax: 453, ay: ruined ? 495 : (470 - liftY),
+          lx: 40, ly: 332,
+          label: ruined ? '❌ คุ้ยแป้ง → ขอบหลุมพังหมด!' : '✅ หยิบขึ้นตรงๆ ขอบหลุมยังสวยเหมือนเดิม',
+          variant: ruined ? 'warn' : 'ok'
+        });
+        callouts.push({
+          lx: 1070, ly: 358,
+          label: state.cleanedAndStamped ? '✅ เช็ดมือ + ปั๊มตราพาสปอร์ตเรียบร้อย!' : 'จุดเช็ดทิชชูเปียกหน้าประตู (2 น. สุดท้าย)',
+          variant: state.cleanedAndStamped ? 'ok' : 'dark',
+          align: 'center'
+        });
+      }
+
+      renderCallouts64(callouts);
+
+      const blink = (state.time % 4.3) > 4.15;
+      drawEinsteinPortrait64(state.talking, blink);
+
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & AUTO-PLAY
+    // =========================================================================
+    tabBtns.forEach(btn => btn.addEventListener('click', () => goToStep(Number(btn.dataset.step))));
+    document.getElementById('prevBtn').addEventListener('click', () => goToStep(state.step - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => goToStep(state.step + 1));
+
+    document.getElementById('rpgTextContainer').addEventListener('click', () => {
+      if (state.talking) {
+        state.twIdx = state.twText.length;
+        document.getElementById('rpgText').textContent = state.twText;
+        state.talking = false;
+      }
+    });
+
+    const sfxBtn = document.getElementById('sfxBtn');
+    sfxBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = sfxEnabled ? '🔊 SFX: เปิด' : '🔇 SFX: ปิด';
+      if (sfxEnabled) sfxOk();
+    });
+
+    const autoBtn = document.getElementById('autoBtn');
+    const autoBadge = document.getElementById('autoBadge');
+
+    function stopAutoPlay() {
+      state.autoPlaying = false;
+      if (state.autoTimer) clearTimeout(state.autoTimer);
+      autoBtn.classList.remove('playing');
+      autoBtn.textContent = '▶ Auto-Play Demo';
+      autoBadge.classList.remove('show');
+    }
+
+    function runAutoPlay() {
+      const seq = [
+        { at: 0, fn: () => goToStep(0, true) },
+        { at: 1500, fn: () => { state.cocoaLevel = 0.65; state.sieveAnim = 50; sfxSieveTap(); updateStepUI(); } },
+        { at: 3000, fn: () => { state.cocoaLevel = 1.0; state.sieveAnim = 40; sfxSieveTap(); updateStepUI(); } },
+        { at: 5000, fn: () => { state.dropHeight = 'high'; goToStep(1, true); } },
+        { at: 9200, fn: () => { state.showForbiddenHighlight = true; goToStep(2, true); } },
+        { at: 13800, fn: () => { goToStep(3, true); } },
+        { at: 15600, fn: () => { state.flashAngle = 45; sfxFlash(45); updateStepUI(); } },
+        { at: 17200, fn: () => { state.flashAngle = 15; sfxFlash(15); updateStepUI(); } },
+        { at: 20200, fn: () => { goToStep(4, true); } },
+        { at: 22400, fn: () => { state.cleanedAndStamped = true; sfxStamp(); updateStepUI(); } },
+        { at: 26000, fn: () => stopAutoPlay() }
+      ];
+      let i = 0;
+      function tickSeq() {
+        if (!state.autoPlaying || i >= seq.length) return;
+        const wait = i === 0 ? 0 : seq[i].at - seq[i - 1].at;
+        state.autoTimer = setTimeout(() => {
+          if (!state.autoPlaying) return;
+          seq[i].fn();
+          i++;
+          tickSeq();
+        }, wait);
+      }
+      tickSeq();
+    }
+
+    autoBtn.addEventListener('click', () => {
+      if (state.autoPlaying) stopAutoPlay();
+      else {
+        state.autoPlaying = true;
+        autoBtn.classList.add('playing');
+        autoBtn.textContent = '⏹ หยุด Auto-Play';
+        autoBadge.classList.add('show');
+        runAutoPlay();
+      }
+    });
+
+    goToStep(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

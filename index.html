@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASTRO CSI — คู่มือสาธิตครูประจำฐาน (5 ฐานดาราศาสตร์)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-top: #dff6ff;
+      --bg-mid: #eefcf8;
+      --bg-bot: #f5f3ff;
+      --ink: #16243b;
+      --ink-soft: #4a5d79;
+      --panel: rgba(255, 255, 255, 0.88);
+      --border: #1e3354;
+      --shadow: #b8d4e8;
+      --accent-1: #0ea5e9; /* ฐาน 1 ฟ้า */
+      --accent-2: #f59e0b; /* ฐาน 2 ส้ม-ทอง */
+      --accent-3: #10b981; /* ฐาน 3 เขียวมรกต */
+      --accent-4: #6366f1; /* ฐาน 4 คราม */
+      --accent-5: #ec4899; /* ฐาน 5 ชมพู-ม่วง */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sarabun', sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+      background-attachment: fixed;
+      line-height: 1.55;
+      padding: 20px 16px 48px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* พื้นหลังตารางพิกเซลบางๆ */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(30, 51, 84, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 51, 84, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .camp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #16243b;
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      box-shadow: 0 4px 0 rgba(22, 36, 59, 0.25);
+    }
+
+    .camp-badge .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .sfx-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--border);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s;
+    }
+    .sfx-btn:hover { background: #ffffff; }
+    .sfx-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+    .sfx-btn.muted { opacity: 0.65; }
+
+    /* Hero RPG Guide Box */
+    .hero-panel {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 3px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: 0 7px 0 var(--shadow);
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 20px;
+      align-items: center;
+      margin-bottom: 22px;
+    }
+
+    .avatar-frame {
+      width: 108px;
+      height: 108px;
+      border-radius: 14px;
+      border: 3px solid var(--border);
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 -6px 0 rgba(14, 165, 233, 0.2);
+      overflow: hidden;
+    }
+
+    .avatar-frame canvas {
+      width: 96px;
+      height: 96px;
+      image-rendering: pixelated;
+    }
+
+    .hero-text h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(1.45rem, 2.8vw, 2rem);
+      color: var(--ink);
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+
+    .hero-text p {
+      color: var(--ink-soft);
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    /* แถบสรุปโครงสร้างเวลา 30 นาที */
+    .timeline-bar {
+      display: grid;
+      grid-template-columns: 1fr 2.2fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .time-chip {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+    .time-chip span.t-label {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .t-open { background: #e0f2fe; }
+    .t-open .t-label { color: #0369a1; }
+    .t-demo { background: #dcfce7; }
+    .t-demo .t-label { color: #15803d; }
+    .t-close { background: #fef3c7; }
+    .t-close .t-label { color: #b45309; }
+
+    /* Section Header */
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 8px 4px 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .section-title h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.25rem;
+      color: var(--ink);
+    }
+    .section-title span {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+    }
+
+    /* Station Cards Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+
+    .station-card {
+      text-decoration: none;
+      color: inherit;
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 6px 0 var(--shadow);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .station-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 7px;
+      background: var(--card-accent, var(--accent-1));
+    }
+
+    .station-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 0 var(--shadow);
+      background: #ffffff;
+    }
+
+    .station-card:active {
+      transform: translateY(1px);
+      box-shadow: 0 3px 0 var(--shadow);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .icon-box {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      border: 2.5px solid var(--border);
+      background: var(--icon-bg, #f0f9ff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-box canvas {
+      width: 60px;
+      height: 60px;
+      image-rendering: pixelated;
+    }
+
+    .card-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .code-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .code-tag {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--card-accent, var(--accent-1));
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+    }
+
+    .env-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .card-meta h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .card-desc {
+      font-size: 0.94rem;
+      color: var(--ink-soft);
+      flex: 1;
+    }
+
+    .key-props {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .prop-pill {
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 2px dashed #d8e4f0;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .enter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink);
+      background: #f1f5f9;
+      border: 2px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .station-card:hover .enter-btn {
+      background: var(--card-accent, var(--accent-1));
+      color: #ffffff;
+    }
+
+    /* Footer */
+    .footer-note {
+      margin-top: 28px;
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 0.88rem;
+      background: rgba(255, 255, 255, 0.7);
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    @media (max-width: 680px) {
+      .hero-panel {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding: 18px 16px;
+      }
+      .avatar-frame { margin: 0 auto; }
+      .timeline-bar { grid-template-columns: 1fr; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- แถบบน -->
+    <div class="top-bar">
+      <div class="camp-badge">
+        <span class="dot"></span>
+        ASTRO CSI • TEACHER INTERACTIVE GUIDE
+      </div>
+      <button id="sfxToggle" class="sfx-btn" type="button" aria-pressed="true">
+        🔊 เสียงประกอบ SFX: เปิด
+      </button>
+    </div>
+
+    <!-- กล่องแนะนำคู่มือครู -->
+    <section class="hero-panel">
+      <div class="avatar-frame" title="ดร.ไอน์สไตน์ ประจำค่าย ASTRO CSI">
+        <canvas id="einsteinCanvas" width="32" height="32"></canvas>
+      </div>
+      <div class="hero-text">
+        <h1>คู่มือสาธิตกิจกรรม 5 ฐานดาราศาสตร์ (ค่าย ASTRO CSI)</h1>
+        <p>
+          สื่อจำลองแบบ 32-bit Hi-Bit พร้อมเสียงประกอบ SFX (ไม่มีเสียงพากย์) สำหรับครูประจำฐาน
+          กดเลือกฐานด้านล่างเพื่อดูลำดับขั้นตอน การจัดอุปกรณ์ จุดเน้นทางฟิสิกส์ และโหมดเล่นอัตโนมัติได้เลยครับ
+        </p>
+        <div class="timeline-bar">
+          <div class="time-chip t-open">
+            <span class="t-label">ช่วงที่ 1 • 00–05 นาที</span>
+            เปิดฐาน & แนะนำกติกา/ความปลอดภัย
+          </div>
+          <div class="time-chip t-demo">
+            <span class="t-label">ช่วงที่ 2 • 05–25 นาที</span>
+            สาธิตหลักการ & ลงมือปฏิบัติ/เก็บหลักฐาน
+          </div>
+          <div class="time-chip t-close">
+            <span class="t-label">ช่วงที่ 3 • 25–30 นาที</span>
+            สรุปผล ตรวจคำตอบ & เคลียร์พื้นที่รับกลุ่มถัดไป
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- หัวข้อรายการฐาน -->
+    <div class="section-title">
+      <h2>เลือกฐานกิจกรรมที่รับผิดชอบ (รอบละ 30 นาที)</h2>
+      <span>แตะการ์ดเพื่อเปิดแบบจำลองเต็มหน้าจอ</span>
+    </div>
+
+    <!-- การ์ดทั้ง 5 ฐาน -->
+    <main class="grid">
+      <!-- ฐาน 1 -->
+      <a href="station1.html" class="station-card" style="--card-accent: var(--accent-1); --icon-bg: #e0f2fe;" data-sfx="1">
+        <div class="card-top">
+          <div class="icon-box"><canvas id="icon1" width="24" height="24"></canvas></div>
+          <div class="card-meta">
+            <div class="code-row">
+              <span class="code-tag">ฐานที่ 1 • CSI-01</span>
+              <span class="env-tag">☀️ ห้องสว่างปกติ</span>
+            </div>
+            <h3>หลุมอุกกาบาตบนดวงจันทร์</h3>
+          </div>
+        </div>
+        <p class="card-desc">
+          จำลองการตกกระทบมุม 90° เทียบมุมเฉียง 25° เพื่อสังเกตเขตว่าง และปรับมุมไฟแฟลชมือถือ 90° ลง 15° ดูเงา 3 มิติ
+        </p>
+        <div class="key-props">
+          <span class="prop-pill">แป้งข้าวจ้าว + โกโก้</span>
+          <span class="prop-pill">ลูกแก้วลายสี</span>
+          <span class="prop-pill">แฟลชมุมต่ำ 15°</span>
+        </div>
+        <div class="card-footer">
+          <span>⏱️ 30 นาที/รอบ</span>
+          <span class="enter-btn">เปิดคู่มือฐาน 1 →</span>
+        </div>
+      </a>
+
+      <!-- ฐาน 2 -->
+      <a href="station2.html" class="station-card" style="--card-accent: var(--accent-2); --icon-bg: #fef3c7;" data-sfx="2">
+        <div class="card-top">
+          <div class="icon-box"><canvas id="icon2" width="24" height="24"></canvas></div>
+          <div class="card-meta">
+            <div class="code-row">
+              <span class="code-tag">ฐานที่ 2 • SOLAR-02</span>
+              <span class="env-tag">🌤️ ลานกลางแจ้ง + เต็นท์</span>
+            </div>
+            <h3>จุดบนดวงอาทิตย์</h3>
+          </div>
+        </div>
+        <p class="card-desc">
+          ตรวจความปลอดภัยแผ่นกรองแสงและถอดกล้องเล็ง ส่องกล้องดอปโซเนียนด้วยท่า “ตาดู มือไขว้หลัง” และถ่ายภาพบันทึกใต้เต็นท์
+        </p>
+        <div class="key-props">
+          <span class="prop-pill">กล้องดอปโซเนียน 10 นิ้ว</span>
+          <span class="prop-pill">แผ่นกรอง + เทปเหลือง</span>
+          <span class="prop-pill">ถ่ายผ่านเลนส์ตา</span>
+        </div>
+        <div class="card-footer">
+          <span>⏱️ 30 นาที/รอบ</span>
+          <span class="enter-btn">เปิดคู่มือฐาน 2 →</span>
+        </div>
+      </a>
+
+      <!-- ฐาน 3 -->
+      <a href="station3.html" class="station-card" style="--card-accent: var(--accent-3); --icon-bg: #d1fae5;" data-sfx="3">
+        <div class="card-top">
+          <div class="icon-box"><canvas id="icon3" width="24" height="24"></canvas></div>
+          <div class="card-meta">
+            <div class="code-row">
+              <span class="code-tag">ฐานที่ 3 • CSI-03</span>
+              <span class="env-tag">🌗 มืด 15 น. / สว่าง 15 น.</span>
+            </div>
+            <h3>การเกิดฤดูกาล</h3>
+          </div>
+        </div>
+        <p class="card-desc">
+          สาธิตลูกโลก 32 ซม. ล็อกแกนชี้ป้าย ★ ทิศดาวเหนือ แล็บมือถือครอบแกนทิชชูเอียงแฟ้ม 30° และเปิดไฟทำใบงานจับผิด 4 เมือง
+        </p>
+        <div class="key-props">
+          <span class="prop-pill">ลูกโลก 32 ซม. + ไฟฉาย</span>
+          <span class="prop-pill">แกนทิชชู + กระดาษกราฟ</span>
+          <span class="prop-pill">Peer Check นกหวีด</span>
+        </div>
+        <div class="card-footer">
+          <span>⏱️ 30 นาที/รอบ</span>
+          <span class="enter-btn">เปิดคู่มือฐาน 3 →</span>
+        </div>
+      </a>
+
+      <!-- ฐาน 4 -->
+      <a href="station4.html" class="station-card" style="--card-accent: var(--accent-4); --icon-bg: #e0e7ff;" data-sfx="4">
+        <div class="card-top">
+          <div class="icon-box"><canvas id="icon4" width="24" height="24"></canvas></div>
+          <div class="card-meta">
+            <div class="code-row">
+              <span class="code-tag">ฐานที่ 4 • CSI-04</span>
+              <span class="env-tag">🌑 ห้องมืด / กึ่งมืด</span>
+            </div>
+            <h3>เฟสของดวงจันทร์</h3>
+          </div>
+        </div>
+        <p class="card-desc">
+          ไขคดีเวลาเกิดเหตุจากเสี้ยวดวงจันทร์และทิศ E/W ด้วยแบบจำลองมุมมองจากโลกและจานหมุนนักสืบ 2 ชั้นแบบโต้ตอบได้จริง
+        </p>
+        <div class="key-props">
+          <span class="prop-pill">จานหมุนนักสืบ 2 ชั้น</span>
+          <span class="prop-pill">เฟสข้างขึ้น-ข้างแรม</span>
+          <span class="prop-pill">เทียบเวลา & ทิศ</span>
+        </div>
+        <div class="card-footer">
+          <span>⏱️ 30 นาที/รอบ</span>
+          <span class="enter-btn">เปิดคู่มือฐาน 4 →</span>
+        </div>
+      </a>
+
+      <!-- ฐาน 5 -->
+      <a href="station5.html" class="station-card" style="--card-accent: var(--accent-5); --icon-bg: #fce7f3;" data-sfx="5">
+        <div class="card-top">
+          <div class="icon-box"><canvas id="icon5" width="24" height="24"></canvas></div>
+          <div class="card-meta">
+            <div class="code-row">
+              <span class="code-tag">ฐานที่ 5 • WAVE-05</span>
+              <span class="env-tag">☀️ ห้องสว่างปกติ</span>
+            </div>
+            <h3>คลื่นแสงที่ตามองไม่เห็น</h3>
+          </div>
+        </div>
+        <p class="card-desc">
+          ทดลอง 3 ย่านคลื่นบนโต๊ะครู: IR รีโมททะลุถุงดำ, UV 365 nm กับแผ่นกั้น และวิทยุคลุมผ้าเทียบครอบตะแกรงโลหะ/ฟอยล์
+        </p>
+        <div class="key-props">
+          <span class="prop-pill">รีโมท 1 อัน + ถุงดำ</span>
+          <span class="prop-pill">ไฟฉาย UV 365 nm</span>
+          <span class="prop-pill">วิทยุ + ตะแกรงโลหะ</span>
+        </div>
+        <div class="card-footer">
+          <span>⏱️ 30 นาที/รอบ</span>
+          <span class="enter-btn">เปิดคู่มือฐาน 5 →</span>
+        </div>
+      </a>
+    </main>
+
+    <footer class="footer-note">
+      💡 <strong>คำแนะนำการใช้งาน:</strong> ทุกฐานรองรับทั้งโหมด <em>Auto-Play</em> (เปิดดูรวดเดียว) และโหมดกดทดสอบทีละขั้น — แนะนำเปิดเสียงอุปกรณ์เพื่อฟังเอฟเฟกต์ประกอบ (SFX)
+    </footer>
+  </div>
+
+  <script>
+    // ===== 1. Web Audio API (SFX ไม่มีเสียงพากย์) =====
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, duration = 0.08, type = 'triangle', volume = 0.12, slideTo = null) {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    const sfxBtn = document.getElementById('sfxToggle');
+    sfxBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = sfxEnabled ? '🔊 เสียงประกอบ SFX: เปิด' : '🔇 เสียงประกอบ SFX: ปิด';
+      sfxBtn.classList.toggle('muted', !sfxEnabled);
+      sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
+      if (sfxEnabled) playTone(660, 0.09, 'sine', 0.14, 880);
+    });
+
+    const cardNotes = [523.25, 587.33, 659.25, 783.99, 880.0];
+    document.querySelectorAll('.station-card').forEach((card, idx) => {
+      card.addEventListener('mouseenter', () => {
+        playTone(cardNotes[idx] * 0.75, 0.05, 'triangle', 0.06);
+      });
+      card.addEventListener('click', (e) => {
+        playTone(cardNotes[idx], 0.12, 'square', 0.09, cardNotes[idx] * 1.25);
+      });
+    });
+
+    // ===== 2. ตัวช่วยวาดพิกเซลอาร์ต 32-bit Hi-Bit =====
+    function drawPixels(canvasId, palette, rows) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          const ch = row[x];
+          if (ch !== '.' && palette[ch]) {
+            ctx.fillStyle = palette[ch];
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+    }
+
+    // 2.1 ภาพพิกเซลไอน์สไตน์ (32x32 วาดแบบสดใส)
+    (function drawEinstein() {
+      const c = document.getElementById('einsteinCanvas');
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const rect = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+
+      // ผมฟูสีขาว + เงาฟ้าอ่อน
+      rect(6, 5, 20, 12, '#cbd5e1');
+      rect(4, 7, 24, 9, '#e2e8f0');
+      rect(7, 4, 18, 10, '#ffffff');
+      rect(5, 9, 4, 6, '#f8fafc');
+      rect(23, 9, 4, 6, '#f8fafc');
+      rect(9, 3, 14, 3, '#ffffff');
+
+      // ใบหน้า
+      rect(10, 8, 12, 12, '#f8cba6');
+      rect(11, 7, 10, 2, '#fde2c4');
+      rect(10, 17, 12, 3, '#eab084');
+
+      // คิ้ว + ตา
+      rect(11, 11, 3, 1, '#e2e8f0');
+      rect(18, 11, 3, 1, '#e2e8f0');
+      rect(12, 12, 2, 2, '#1e293b');
+      rect(18, 12, 2, 2, '#1e293b');
+      rect(12, 12, 1, 1, '#ffffff');
+      rect(18, 12, 1, 1, '#ffffff');
+
+      // จมูก + หนวดขาว
+      rect(15, 13, 2, 2, '#e59f71');
+      rect(11, 15, 10, 3, '#ffffff');
+      rect(12, 17, 8, 1, '#cbd5e1');
+
+      // เสื้อสูททวีดน้ำตาล + เสื้อกั๊กเบจ + ปกเชิ้ต
+      rect(6, 20, 20, 12, '#7c5838');
+      rect(8, 21, 16, 11, '#8c6643');
+      rect(11, 20, 10, 12, '#cbb08a');
+      rect(12, 20, 8, 4, '#fffbeb');
+      rect(14, 21, 4, 3, '#f8cba6');
+      // จุดทวีด
+      rect(8, 23, 1, 1, '#5c3f24'); rect(10, 26, 1, 1, '#5c3f24');
+      rect(22, 24, 1, 1, '#5c3f24'); rect(20, 28, 1, 1, '#5c3f24');
+      // ดาวประดับมุมบนขวา
+      rect(26, 3, 1, 3, '#facc15'); rect(25, 4, 3, 1, '#facc15');
+    })();
+
+    // 2.2 ไอคอนฐาน 1: กระบะแป้ง + หลุมอุกกาบาต + ลูกแก้ว
+    (function drawIcon1() {
+      const c = document.getElementById('icon1');
+      const ctx = c.getContext('2d');
+      const r = (x,y,w,h,col) => { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); };
+      // กระบะสีฟ้า
+      r(2, 11, 20, 10, '#0284c7');
+      r(3, 12, 18, 8, '#38bdf8');
+      // แป้งขาว + โกโก้
+      r(4, 12, 16, 6, '#f8fafc');
+      r(5, 13, 14, 4, '#78350f');
+      // รอยกระจายแป้งขาว 360°
+      r(11, 12, 2, 6, '#ffffff');
+      r(8, 14, 8, 2, '#ffffff');
+      r(9, 13, 6, 4, '#f1f5f9');
+      // หลุม + ลูกแก้วสีเขียวเหลือง
+      r(10, 14, 4, 3, '#cbd5e1');
+      r(11, 14, 2, 2, '#22c55e');
+      r(11, 14, 1, 1, '#fde047');
+      // เส้นลูกแก้วตกลงมา
+      r(11, 3, 2, 2, '#22c55e');
+      r(11, 6, 2, 2, '#94a3b8');
+      r(11, 9, 2, 2, '#cbd5e1');
+    })();
+
+    // 2.3 ไอคอนฐาน 2: ดวงอาทิตย์ + กล้องดอปโซเนียน
+    (function drawIcon2() {
+      const c = document.getElementById('icon2');
+      const ctx = c.getContext('2d');
+      const r = (x,y,w,h,col) => { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); };
+      // ดวงอาทิตย์พร้อมจุดมืด
+      r(13, 2, 8, 8, '#f59e0b');
+      r(14, 3, 6, 6, '#fde047');
+      r(16, 5, 1, 1, '#78350f');
+      r(18, 6, 1, 1, '#78350f');
+      // ฐานกล้องดอปโซเนียน
+      r(4, 19, 10, 2, '#1e293b');
+      r(6, 13, 6, 6, '#e2e8f0');
+      r(7, 14, 4, 4, '#ffffff');
+      // ลำกล้องสีขาวเฉียงขึ้น + แผ่นกรองแสงเทปเหลือง
+      for (let i = 0; i < 8; i++) {
+        r(5 + i, 15 - i, 4, 3, '#ffffff');
+        r(5 + i, 17 - i, 4, 1, '#cbd5e1');
+      }
+      r(12, 7, 3, 3, '#facc15'); // เทปเหลือง
+      r(13, 8, 2, 2, '#94a3b8'); // แผ่นกรองสีเงิน
+    })();
+
+    // 2.4 ไอคอนฐาน 3: ลูกโลกเอียง 23.5° + ลำแสงไฟฉาย
+    (function drawIcon3() {
+      const c = document.getElementById('icon3');
+      const ctx = c.getContext('2d');
+      const r = (x,y,w,h,col) => { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); };
+      // ดาวเหนือมุมขวาบน
+      r(20, 2, 1, 3, '#facc15'); r(19, 3, 3, 1, '#facc15');
+      // ไฟฉายด้านซ้าย + ลำแสง
+      r(1, 11, 5, 3, '#1e293b');
+      r(6, 10, 4, 5, 'rgba(253, 224, 71, 0.55)');
+      // ขาตั้งลูกโลก
+      r(12, 20, 6, 2, '#1e293b');
+      r(14, 18, 2, 2, '#475569');
+      // ลูกโลก
+      r(11, 8, 8, 9, '#0284c7');
+      r(10, 9, 10, 7, '#38bdf8');
+      r(12, 9, 4, 3, '#22c55e');
+      r(15, 13, 3, 3, '#16a34a');
+      // แกนเอียง
+      r(17, 6, 2, 2, '#94a3b8');
+      r(11, 17, 2, 2, '#94a3b8');
+    })();
+
+    // 2.5 ไอคอนฐาน 4: เฟสดวงจันทร์ + จานหมุนนักสืบ
+    (function drawIcon4() {
+      const c = document.getElementById('icon4');
+      const ctx = c.getContext('2d');
+      const r = (x,y,w,h,col) => { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); };
+      // วงจานหมุน
+      r(3, 3, 18, 18, '#312e81');
+      r(4, 4, 16, 16, '#4338ca');
+      r(6, 6, 12, 12, '#1e1b4b');
+      // ดวงจันทร์เสี้ยวสว่าง
+      r(8, 8, 8, 8, '#334155');
+      r(12, 8, 4, 8, '#fde047');
+      r(13, 9, 3, 6, '#fef08a');
+      // ขีดบอกเวลา 4 ทิศ
+      r(11, 3, 2, 2, '#38bdf8');
+      r(11, 19, 2, 2, '#38bdf8');
+      r(3, 11, 2, 2, '#f472b6');
+      r(19, 11, 2, 2, '#f472b6');
+    })();
+
+    // 2.6 ไอคอนฐาน 5: วิทยุ + แถบสเปกตรัมคลื่น
+    (function drawIcon5() {
+      const c = document.getElementById('icon5');
+      const ctx = c.getContext('2d');
+      const r = (x,y,w,h,col) => { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); };
+      // แถบสเปกตรัมด้านบน (วิทยุ-IR-รุ้ง-UV)
+      r(2, 3, 5, 3, '#94a3b8');
+      r(7, 3, 4, 3, '#ef4444');
+      r(11, 3, 2, 3, '#facc15');
+      r(13, 3, 2, 3, '#22c55e');
+      r(15, 3, 2, 3, '#3b82f6');
+      r(17, 3, 5, 3, '#a855f7');
+      // เสาอากาศวิทยุ
+      r(16, 7, 1, 4, '#64748b');
+      r(17, 7, 2, 1, '#64748b');
+      // ตัววิทยุอนาล็อก
+      r(4, 11, 16, 10, '#1e293b');
+      r(5, 12, 14, 8, '#334155');
+      // ลำโพงซ้าย
+      r(6, 14, 6, 5, '#0f172a');
+      r(7, 15, 4, 1, '#475569');
+      r(7, 17, 4, 1, '#475569');
+      // หน้าปัดคลื่น + ปุ่มหมุน
+      r(13, 13, 5, 2, '#38bdf8');
+      r(14, 16, 3, 3, '#ec4899');
+    })();
+  </script>
+</body>
+</html>

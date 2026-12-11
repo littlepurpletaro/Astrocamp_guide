@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ฐานที่ 3 : การเกิดฤดูกาล (CSI-03) — 64-bit HD Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #d1fae5;
+      --bg-mid: #f0fdf4;
+      --bg-bot: #e0f2fe;
+      --ink: #16243b;
+      --ink-soft: #475569;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: #1e3354;
+      --shadow: #cbd5e1;
+      --accent: #10b981;
+      --accent-dark: #047857;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sarabun', sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background: linear-gradient(155deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+      background-attachment: fixed;
+      line-height: 1.55;
+      padding: 16px 14px 44px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      background: var(--panel);
+      color: var(--ink);
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 6px 14px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--border);
+      transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+    }
+    .btn-pill:hover:not(:disabled) { background: #ffffff; transform: translateY(-1px); }
+    .btn-pill:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+    .btn-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-auto { background: #a7f3d0; }
+    .btn-auto.playing { background: #ef4444; color: #fff; }
+
+    .station-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #10b981, #0d9488);
+      color: #fff;
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 5px 14px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 0 var(--border);
+    }
+
+    /* Step Tabs */
+    .step-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .step-tab {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      text-align: left;
+      font-family: 'Sarabun', sans-serif;
+      box-shadow: 0 3px 0 var(--shadow);
+      transition: transform 0.12s, background 0.15s;
+    }
+    .step-tab:hover { background: #ffffff; transform: translateY(-2px); }
+    .step-tab.active {
+      background: #16243b;
+      color: #ffffff;
+      box-shadow: 0 3px 0 var(--accent);
+    }
+    .step-tab .t-time {
+      display: block;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+    }
+    .step-tab.active .t-time { color: #6ee7b7; }
+    .step-tab .t-name {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    /* Main Stage Card */
+    .stage-card {
+      background: #0f172a;
+      border: 3.5px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 8px 0 var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: #0f172a;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Smooth 64-bit HD Canvas */
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Crisp HTML Overlay Layer (Zero Pixelated Text) */
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .top-left-badges {
+      position: absolute;
+      top: 2.8%;
+      left: 1.8%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stage-pill {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      border: 2px solid #34d399;
+      border-radius: 9px;
+      padding: 4px 11px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.68rem, 1.3vw, 0.86rem);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .light-pill {
+      background: #1e293b;
+      color: #fde047;
+      border: 2px solid #64748b;
+      border-radius: 9px;
+      padding: 4px 10px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.66rem, 1.2vw, 0.82rem);
+    }
+    .light-pill.bright {
+      background: #fef08a;
+      color: #0f172a;
+      border-color: #0f172a;
+    }
+
+    .auto-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #10b981;
+      color: #052e16;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 4px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 800;
+      font-size: clamp(0.68rem, 1.2vw, 0.82rem);
+    }
+    .auto-pill.show { display: inline-flex; }
+    .auto-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #052e16;
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.6; }
+    }
+
+    .pip-header {
+      position: absolute;
+      left: 65.5%;
+      top: 3.4%;
+      width: 32.3%;
+      background: rgba(15, 23, 42, 0.94);
+      color: #6ee7b7;
+      border-bottom: 2px solid #34d399;
+      border-radius: 12px 12px 0 0;
+      text-align: center;
+      padding: 4px 8px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.62rem, 1.12vw, 0.82rem);
+    }
+
+    .pip-body {
+      position: absolute;
+      left: 65.5%;
+      top: 9.0%;
+      width: 32.3%;
+      height: 55.2%;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+
+    .pip-metrics {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1.5px solid rgba(52, 211, 153, 0.55);
+      border-radius: 9px;
+      padding: 6px 9px;
+      color: #f8fafc;
+      font-size: clamp(0.6rem, 1.08vw, 0.78rem);
+      line-height: 1.38;
+    }
+
+    /* Moved cleanly to upper-center-right wall — zero overlap with PiP box! */
+    .polaris-sign {
+      position: absolute;
+      left: 56.8%;
+      top: 15.2%;
+      transform: translate(-50%, -50%);
+      background: #ffffff;
+      color: #0f172a;
+      border: 2.5px solid #0f172a;
+      border-radius: 8px;
+      padding: 5px 10px;
+      text-align: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.64rem, 1.18vw, 0.86rem);
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
+      line-height: 1.15;
+    }
+    .polaris-sign .star {
+      display: block;
+      font-size: 1.3em;
+      color: #eab308;
+      text-shadow: 0 0 6px rgba(250, 204, 21, 0.7);
+    }
+
+    .callout-tag {
+      position: absolute;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.62rem, 1.18vw, 0.84rem);
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.34);
+      border: 2px solid #0f172a;
+      transform: translate(0, -50%);
+    }
+    .callout-tag.align-center { transform: translate(-50%, -50%); }
+    .callout-tag.align-right { transform: translate(-100%, -50%); }
+    .callout-tag.dark { background: rgba(15, 23, 42, 0.92); color: #ffffff; border-color: #34d399; }
+    .callout-tag.highlight { background: #fde047; color: #0f172a; border-color: #0f172a; }
+    .callout-tag.ok { background: #10b981; color: #ffffff; border-color: #064e3b; }
+    .callout-tag.warn { background: #ef4444; color: #ffffff; border-color: #7f1d1d; }
+    .callout-tag.sky { background: #0284c7; color: #ffffff; border-color: #0c4a6e; }
+    .callout-tag.angle-chip {
+      background: rgba(15, 23, 42, 0.92);
+      color: #fde047;
+      border: 2px solid #fde047;
+      padding: 2px 7px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(0.62rem, 1.12vw, 0.8rem);
+    }
+    .callout-tag.angle-chip.hot {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #ffffff;
+    }
+    .callout-tag.angle-chip.cold {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #bae6fd;
+    }
+
+    /* Interactive Controls Strip */
+    .controls-bar {
+      background: #1e293b;
+      border-top: 3px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #f8fafc;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-sep {
+      width: 2px;
+      height: 24px;
+      background: #475569;
+      margin: 0 2px;
+      border-radius: 2px;
+    }
+
+    .ctrl-btn {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #020617;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .ctrl-btn:hover { background: #a7f3d0; }
+    .ctrl-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #020617; }
+    .ctrl-btn.active-ok { background: #10b981; color: #ffffff; }
+    .ctrl-btn.active-warn { background: #ef4444; color: #ffffff; }
+    .ctrl-btn.active-amber { background: #fde047; color: #0f172a; }
+    .ctrl-btn.active-sky { background: #38bdf8; color: #0f172a; }
+    .ctrl-btn.active-purple { background: #a855f7; color: #ffffff; }
+
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: #334155;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid #64748b;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .slider-wrap input[type="range"] {
+      width: 140px;
+      accent-color: #34d399;
+      cursor: pointer;
+    }
+
+    .status-chip {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fde047;
+      border: 1.5px solid #64748b;
+    }
+
+    /* RPG Guide Box */
+    .rpg-box {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 6px 0 var(--shadow);
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .avatar-box {
+      width: 92px;
+      height: 92px;
+      border-radius: 14px;
+      border: 2.5px solid var(--border);
+      background: linear-gradient(180deg, #a7f3d0 0%, #d1fae5 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .avatar-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .rpg-content { cursor: pointer; }
+    .rpg-speaker {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin-bottom: 4px;
+    }
+    .rpg-content h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.15rem;
+      margin-bottom: 4px;
+    }
+    .rpg-content p {
+      font-size: 0.96rem;
+      color: var(--ink-soft);
+      min-height: 2.9rem;
+    }
+
+    .caution-tag {
+      display: inline-block;
+      margin-top: 8px;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #b91c1c;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+    .caution-tag.tip {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .step-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Info Checklist Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .info-card {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 0 var(--shadow);
+    }
+    .info-card h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+    .info-card ul {
+      padding-left: 18px;
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+    }
+    .info-card li { margin-bottom: 4px; }
+
+    .bottom-links {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 780px) {
+      .step-tabs { grid-template-columns: repeat(2, 1fr); }
+      .rpg-box { grid-template-columns: 1fr; }
+      .avatar-box { width: 72px; height: 72px; }
+      .step-nav { flex-direction: row; justify-content: space-between; }
+      .ctrl-sep { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- แถบบน -->
+    <div class="top-bar">
+      <div class="nav-group">
+        <a href="index.html" class="btn-pill">← เมนูหลัก</a>
+        <div class="station-badge">🌍 ฐานที่ 3 • CSI-03 : การเกิดฤดูกาล (64-bit HD)</div>
+      </div>
+      <div class="nav-group">
+        <button id="autoBtn" class="btn-pill btn-auto" type="button">▶ Auto-Play Demo</button>
+        <button id="sfxBtn" class="btn-pill" type="button">🔊 SFX: เปิด</button>
+      </div>
+    </div>
+
+    <!-- แถบเลือก 5 ขั้นตอน (30 นาที: มืด 15 น. / สว่าง 15 น.) -->
+    <div class="step-tabs" id="stepTabs">
+      <button class="step-tab active" data-step="0" type="button">
+        <span class="t-time">00–07 น. (ห้องมืด)</span>
+        <span class="t-name">1. มุมแสง 90° vs มุมแหลม</span>
+      </button>
+      <button class="step-tab" data-step="1" type="button">
+        <span class="t-time">07–11 น. (ห้องมืด)</span>
+        <span class="t-name">2. แล็บตั้งตรง 90°</span>
+      </button>
+      <button class="step-tab" data-step="2" type="button">
+        <span class="t-time">11–15 น. (ห้องมืด)</span>
+        <span class="t-name">3. แล็บเอนแฟ้ม 30°</span>
+      </button>
+      <button class="step-tab" data-step="3" type="button">
+        <span class="t-time">15–25 น. (เปิดไฟ)</span>
+        <span class="t-name">4. ใบงานจับผิด 4 เมือง</span>
+      </button>
+      <button class="step-tab" data-step="4" type="button">
+        <span class="t-time">25–30 น. (เปิดไฟ)</span>
+        <span class="t-name">5. ปิดฐาน Peer Check</span>
+      </button>
+    </div>
+
+    <!-- เวทีจำลอง 64-bit HD (1280x720) -->
+    <section class="stage-card">
+      <div class="canvas-wrap">
+        <canvas id="sceneCanvas" width="1280" height="720"></canvas>
+        <!-- ชั้นข้อความ HTML คมชัด 100% ไม่เป็นพิกเซล -->
+        <div class="overlay-layer">
+          <div class="top-left-badges">
+            <span class="stage-pill" id="stageBadge">ขั้นที่ 1/5 • 00–07 น.</span>
+            <span class="light-pill" id="lightBadge">🌑 ห้องมืด (00–15 น.)</span>
+            <span class="auto-pill" id="autoBadge"><span class="auto-dot"></span> AUTO</span>
+          </div>
+          <div class="pip-header" id="pipHeader">มุมมองพื้นดิน : พลังงานแสงต่อพื้นที่</div>
+          <div class="pip-body" id="pipBody"></div>
+          <div class="polaris-sign" id="polarisSign">
+            <span class="star">★</span>
+            ทิศดาวเหนือ
+          </div>
+          <div id="calloutLayer"></div>
+        </div>
+      </div>
+
+      <!-- แถบควบคุมโต้ตอบ -->
+      <div class="controls-bar">
+        <div class="ctrl-group" id="dynamicControls"></div>
+        <div class="status-chip" id="statusChip">พร้อมสาธิต</div>
+      </div>
+    </section>
+
+    <!-- กล่องคู่มือครูสไตล์ RPG -->
+    <section class="rpg-box">
+      <div class="avatar-box">
+        <canvas id="einsteinMini" width="128" height="128"></canvas>
+      </div>
+      <div class="rpg-content" id="rpgTextContainer" title="คลิกเพื่อแสดงข้อความเต็มทันที">
+        <div class="rpg-speaker" id="rpgSpeaker"></div>
+        <h2 id="rpgTitle"></h2>
+        <p id="rpgText"></p>
+        <div class="caution-tag" id="rpgCaution"></div>
+      </div>
+      <div class="step-nav">
+        <button id="prevBtn" class="btn-pill" type="button">◀ ก่อนหน้า</button>
+        <button id="nextBtn" class="btn-pill" type="button">ถัดไป ▶</button>
+      </div>
+    </section>
+
+    <!-- เช็กลิสต์คุมฐาน -->
+    <section class="info-grid">
+      <div class="info-card">
+        <h3>🧰 อุปกรณ์หน้างานจริง (CSI-03)</h3>
+        <ul>
+          <li><strong>ชุดครูหน้าชั้น:</strong> ลูกโลกจำลอง 32 ซม. (แกนเอียง 23.5°), ไฟฉายกระบอกสีดำ, ป้ายกระดาษ <strong>★ ทิศดาวเหนือ</strong> ติดผนัง และนกหวีด</li>
+          <li><strong>ชุดแล็บนักเรียน (4 โต๊ะ):</strong> แกนกระดาษทิชชู, แฟ้มกระดาษกราฟ 1×1 ซม. ในซองใส, ปากกาไวท์บอร์ดสีน้ำเงิน+แดง (และมือถือของนักเรียน)</li>
+          <li><strong>ครึ่งหลัง:</strong> ใบงานจับผิด 4 เมือง (กระดาษ A4 กลุ่มละ 1 แผ่นเดียว)</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3>🎯 วิธีอธิบายมุมแสงให้เข้าใจใน 10 วินาที (ฉบับครูทุกสาขา)</h3>
+        <ul>
+          <li><strong>วัดมุมเทียบ “เส้นพื้นดิน”:</strong> ตีเส้นตรงแนบผิวโลกตรงจุดสังเกต (เส้นสีขาวบนลูกโลก) แล้วดูว่าลำแสงพุ่งชนเส้นพื้นดินเป็น <strong>มุมฉาก (∟ 90°)</strong> หรือ <strong>มุมแหลม (∠)</strong></li>
+          <li><strong>เทียบ 2 ละติจูดให้เห็นชัด:</strong> ที่ <strong>23.5°N</strong> (มิ.ย. 90° ↔ ธ.ค. 43°) ส่วนที่ <strong>50°N ลอนดอน</strong> (มิ.ย. 63.5° ↔ ธ.ค. แหลมจัดแค่ 16.5° แสงแผ่บาน 3.5 เท่า!)</li>
+          <li><strong>ห้ามบิดแกนลูกโลก:</strong> ขั้วโลกเหนือต้องชี้ <strong>★ ทิศดาวเหนือ</strong> เสมอ และแล็บกราฟห้ามขยับมือถือ เอียงแค่แฟ้ม!</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ปุ่มนำทางด้านล่าง -->
+    <div class="bottom-links">
+      <div class="nav-group">
+        <a href="station2.html" class="btn-pill">← ฐานที่ 2 : จุดบนดวงอาทิตย์</a>
+        <a href="index.html" class="btn-pill">🏠 เมนูหลัก</a>
+      </div>
+      <a href="station4.html" class="btn-pill" style="background:#a7f3d0;">ฐานที่ 4 : เฟสของดวงจันทร์ →</a>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API SYNTHESIZER (SFX ไม่มีเสียงพากย์)
+    // =========================================================================
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playTone(freq, dur = 0.08, type = 'triangle', vol = 0.11, slideTo = null) {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+
+    function sfxOk() {
+      playTone(587.33, 0.08, 'triangle', 0.11);
+      setTimeout(() => playTone(880, 0.12, 'triangle', 0.11), 70);
+    }
+    function sfxWarn() {
+      playTone(185, 0.14, 'sawtooth', 0.11, 130);
+      setTimeout(() => playTone(150, 0.15, 'sawtooth', 0.1, 110), 125);
+    }
+    function sfxSwitch() {
+      playTone(920, 0.04, 'square', 0.08, 1280);
+      setTimeout(() => playTone(640, 0.06, 'triangle', 0.08), 45);
+    }
+    function sfxMarker() {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const len = Math.floor(audioCtx.sampleRate * 0.18);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const f = audioCtx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 2.5;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.09, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+      src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+      src.start();
+      playTone(520, 0.14, 'sine', 0.05, 680);
+    }
+    function sfxWhistle() {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2850, now);
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(34, now);
+      lfoGain.gain.setValueAtTime(160, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      gain.gain.setValueAtTime(0.16, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now); lfo.start(now);
+      osc.stop(now + 0.55); lfo.stop(now + 0.55);
+    }
+    function sfxStamp() {
+      playTone(150, 0.11, 'triangle', 0.22, 48);
+      setTimeout(() => playTone(523.25, 0.1, 'sine', 0.1), 85);
+      setTimeout(() => playTone(659.25, 0.15, 'sine', 0.1), 165);
+    }
+
+    // =========================================================================
+    // 2. STEP DATA (30 นาที: มืด 15 น. / สว่าง 15 น.)
+    // =========================================================================
+    const STEPS = [
+      {
+        badge: 'ขั้นที่ 1/5 • 00–07 น.',
+        dark: true,
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 00–07 นาที (ห้องมืด — มุมตกกระทบ 90° vs มุมแหลม)',
+        title: 'ดู “เส้นพื้นดินสีขาว + ต้นไม้จิ๋ว” บนลูกโลก เทียบมุม 90° กับมุมแหลมให้เห็นชัดทั้ง 2 ละติจูด',
+        text: 'ดูจุดหมุดสีแดงบนลูกโลกครับ เส้นสีขาวคือ “พื้นดินราบ” ตรงละติจูดนั้น ส่วนเส้นสีเหลืองคือลำแสงอาทิตย์ เมื่อกดสลับ มิ.ย. ↔ ธ.ค. โดยล็อกแกนชี้ ★ ทิศดาวเหนือไว้เหมือนเดิม จะเห็นมุมชนพื้นดินเปลี่ยนจาก 90° เป็นมุมแหลมทันที และลองสลับไปที่ 50°N (ลอนดอน) จะเห็นมุมแหลมจัดแค่ 16.5° แสงแผ่บานกว่า 3.5 เท่า!',
+        caution: '⚠️ พลังงานลำแสงที่ส่งมาเท่าเดิม 100% แต่มุมตกกระทบที่แหลมลงทำให้แสงแผ่บาน พลังงานต่อ 1 ช่องดินจึงลดฮวบ!',
+        tip: false
+      },
+      {
+        badge: 'ขั้นที่ 2/5 • 07–11 น.',
+        dark: true,
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 07–11 นาที (ห้องมืด — แล็บมือถือตั้งตรง 90°)',
+        title: 'มือถือครอบแกนทิชชูวางนิ่งด้านซ้าย ส่องตั้งฉาก 90° แล้วลากวงกลมสีน้ำเงิน',
+        text: 'ให้นักเรียนวางมือถือครอบแกนกระดาษทิชชูไว้ด้านซ้ายให้อยู่นิ่ง ตั้งแฟ้มกระดาษกราฟ 1×1 ซม. ตรง 90° กดเปิดไฟฉายแล้วใช้ปากกาสีน้ำเงินลากขอบวงแสงไว้ก่อน จะเห็นวงแสงกลมกระชับและสว่างเข้มมากครับ',
+        caution: '✅ ย้ำทุกกลุ่มตั้งแฟ้มให้ตรงฉาก 90° ก่อน และลากวงกลมสีน้ำเงินเพียงวงเดียว',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 3/5 • 11–15 น.',
+        dark: true,
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 11–15 นาที (ห้องมืด — แล็บเอนแฟ้ม 30°)',
+        title: '“อย่าขยับมือถือ เอียงแค่แฟ้ม!” — ลากวงรีสีแดงทับดูแสงแผ่บานเกือบ 2 เท่า',
+        text: 'เลื่อนสไลเดอร์เอนแฟ้มกระดาษกราฟจาก 90° ลงเหลือ 30° โดยไม่ขยับมือถือเลยครับ พอกดลากวงรีสีแดงทับจะเห็นชัดทันทีว่าลำแสงเท่าเดิมยืดครอบคลุมจำนวนช่องตารางเพิ่มเป็น 2 เท่า ความเข้มพลังงานต่อช่องจึงลดลงเหลือครึ่งเดียว!',
+        caution: '💡 คำช่วยจำหน้างาน: “อย่าขยับมือถือ เอียงแค่แฟ้ม!” — ยิ่งเอียงมาก พื้นที่ยิ่งบาน อุณหภูมิยิ่งต่ำ',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 4/5 • 15–25 น.',
+        dark: false,
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 15–25 นาที (เปิดม่าน-เปิดไฟ — ใบงานจับผิด 4 เมือง)',
+        title: 'เปิดไฟห้องสว่างปกติ! แจกใบงานจับผิด 4 เมืองกลุ่มละ 1 แผ่นให้สุมหัวช่วยกันติ๊ก',
+        text: 'ครบ 15 นาทีแรกให้เปิดม่านเปิดไฟเพดานให้สว่างทันทีครับ แจกใบงานจับผิด 4 เมืองกลุ่มละแผ่นเดียวเพื่อให้เด็กช่วยกันเถียงและวิเคราะห์ ลองกดปุ่มตรวจทีละเมืองด้านบนเพื่อดูวิธีเฉลยว่าซีกโลกเหนือกับซีกโลกใต้มีฤดูกาลสลับตรงข้ามกัน!',
+        caution: '🌏 คีย์จับผิด 4 เมือง: เดือนมิถุนายน โตเกียวร้อนแต่ซิดนีย์หนาว • เดือนธันวาคม สลับฝั่งตรงข้ามกัน!',
+        tip: true
+      },
+      {
+        badge: 'ขั้นที่ 5/5 • 25–30 น.',
+        dark: false,
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 25–30 นาที (เปิดไฟ — ปิดฐาน Peer Check)',
+        title: 'เป่านกหวีดส่งสัญญาณ → สลับใบงานตามเข็มนาฬิกา → หมุนลูกโลกเฉลย & ปั๊มตรา',
+        text: '5 นาทีสุดท้าย กดเป่านกหวีดหมดเวลาครับ สั่งทุกโต๊ะยื่นสลับใบงานตามเข็มนาฬิกาให้โต๊ะข้างๆ ตรวจ (Peer Check) จากนั้นครูหมุนลูกโลก 32 ซม. เฉลยทีละเมือง แล้วปั๊มตราพาสปอร์ตก่อนส่งเด็กไปฐานที่ 4 ครับ',
+        caution: '📣 Peer Check ช่วยให้ตรวจเสร็จครบทั้งห้องภายใน 3 นาที และเด็กได้เห็นมุมมองจากคำตอบของเพื่อน',
+        tip: true
+      }
+    ];
+
+    const CITIES_CASE = [
+      { name: 'โตเกียว (ซีกโลกเหนือ) • มิ.ย.', claim: '“หิมะตกหนัก”', truth: 'ผิด! มิ.ย. ซีกเหนือเอียงเข้า → ฤดูร้อน ☀️', isFake: true },
+      { name: 'ซิดนีย์ (ซีกโลกใต้) • มิ.ย.', claim: '“อากาศหนาวเย็น”', truth: 'ถูก! มิ.ย. ซีกใต้เอียงออก → ฤดูหนาว ❄️', isFake: false },
+      { name: 'ลอนดอน (ซีกโลกเหนือ) • ธ.ค.', claim: '“มืดเร็วและหนาว”', truth: 'ถูก! ธ.ค. ซีกเหนือเอียงออก → ฤดูหนาว ❄️', isFake: false },
+      { name: 'ซิดนีย์ (ซีกโลกใต้) • ธ.ค.', claim: '“คริสต์มาสริมทะเลร้อน”', truth: 'ถูก! ธ.ค. ซีกใต้เอียงเข้า → ฤดูร้อน ☀️', isFake: false }
+    ];
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT
+    // =========================================================================
+    const state = {
+      step: 0,
+      tick: 0,
+      time: 0,
+      // Step 1
+      globeMode: 'summer', // 'summer' | 'winter' | 'wrong'
+      pinLat: 23.5,        // 23.5 (Tropic of Cancer) | 50 (London / High Latitude)
+      // Step 2
+      phoneLightOn: true,
+      blueCircleDrawn: false,
+      blueDrawProg: 0,
+      // Step 3
+      boardAngle: 90,
+      redOvalDrawn: false,
+      redDrawProg: 0,
+      // Step 4
+      lightsOn: true,
+      checkedCityIdx: 0,
+      // Step 5
+      whistleActive: 0,
+      swapped: false,
+      swapProg: 0,
+      stamped: false,
+      // Auto-play
+      autoPlaying: false,
+      autoTimer: null,
+      // Typewriter
+      twText: '',
+      twIdx: 0,
+      twAcc: 0,
+      talking: false
+    };
+
+    // Exact solar incidence helper for Step 1
+    function getSolarMetrics(mode, lat) {
+      // June (summer): NH leans +23.5° toward Sun -> zenith = |lat - 23.5|, alt = 90 - zenith
+      // Dec  (winter): NH leans -23.5° away from Sun -> zenith = lat + 23.5, alt = 90 - zenith
+      // Wrong (axis flipped toward left Sun): acts like summer again!
+      const isSummerLike = (mode === 'summer' || mode === 'wrong');
+      const zenithDeg = isSummerLike ? Math.abs(lat - 23.5) : (lat + 23.5);
+      const altDeg = 90 - zenithDeg; // 23.5N: 90° vs 43° | 50N: 63.5° vs 16.5°
+      const sinAlt = Math.sin(altDeg * Math.PI / 180);
+      const areaRatio = 1 / sinAlt;
+      const intensityPct = Math.round(sinAlt * 100);
+      return { altDeg, zenithDeg, areaRatio, intensityPct, isSummerLike };
+    }
+
+    // =========================================================================
+    // 4. 64-BIT EINSTEIN PORTRAIT (128x128)
+    // =========================================================================
+    const eCanvas = document.getElementById('einsteinMini');
+    const eCtx = eCanvas.getContext('2d');
+
+    function drawEinsteinAvatar64(talking, blink) {
+      eCtx.clearRect(0, 0, 128, 128);
+      const bg = eCtx.createRadialGradient(64, 52, 10, 64, 64, 72);
+      bg.addColorStop(0, '#ecfdf5');
+      bg.addColorStop(1, '#6ee7b7');
+      eCtx.fillStyle = bg;
+      eCtx.fillRect(0, 0, 128, 128);
+
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.arc(64, 48, 42, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#f1f5f9';
+      eCtx.beginPath(); eCtx.arc(36, 46, 22, 0, Math.PI * 2); eCtx.arc(92, 46, 22, 0, Math.PI * 2); eCtx.arc(64, 30, 26, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath(); eCtx.arc(42, 36, 15, 0, Math.PI * 2); eCtx.arc(86, 36, 15, 0, Math.PI * 2); eCtx.arc(64, 24, 18, 0, Math.PI * 2); eCtx.fill();
+
+      const jg = eCtx.createLinearGradient(0, 82, 0, 128);
+      jg.addColorStop(0, '#855833'); jg.addColorStop(1, '#5c381a');
+      eCtx.fillStyle = jg;
+      eCtx.beginPath(); eCtx.roundRect(16, 84, 96, 46, 20); eCtx.fill();
+      eCtx.fillStyle = '#d6c0a1';
+      eCtx.beginPath(); eCtx.moveTo(42, 84); eCtx.lineTo(86, 84); eCtx.lineTo(80, 128); eCtx.lineTo(48, 128); eCtx.closePath(); eCtx.fill();
+      eCtx.fillStyle = '#fffbeb';
+      eCtx.beginPath(); eCtx.moveTo(46, 84); eCtx.lineTo(64, 106); eCtx.lineTo(82, 84); eCtx.closePath(); eCtx.fill();
+
+      eCtx.fillStyle = '#e5a87c';
+      eCtx.fillRect(54, 74, 20, 16);
+      const fg = eCtx.createRadialGradient(58, 48, 8, 64, 56, 34);
+      fg.addColorStop(0, '#ffedd5'); fg.addColorStop(0.75, '#f6c397'); fg.addColorStop(1, '#dc9b6c');
+      eCtx.fillStyle = fg;
+      eCtx.beginPath(); eCtx.roundRect(38, 32, 52, 52, 22); eCtx.fill();
+
+      eCtx.fillStyle = '#f8fafc';
+      eCtx.beginPath(); eCtx.roundRect(44, 46, 14, 4, 2); eCtx.roundRect(70, 46, 14, 4, 2); eCtx.fill();
+
+      if (blink) {
+        eCtx.strokeStyle = '#1e293b'; eCtx.lineWidth = 3;
+        eCtx.beginPath(); eCtx.moveTo(46, 55); eCtx.lineTo(56, 55); eCtx.moveTo(72, 55); eCtx.lineTo(82, 55); eCtx.stroke();
+      } else {
+        eCtx.fillStyle = '#1e293b';
+        eCtx.beginPath(); eCtx.arc(51, 55, 4.2, 0, Math.PI * 2); eCtx.arc(77, 55, 4.2, 0, Math.PI * 2); eCtx.fill();
+        eCtx.fillStyle = '#ffffff';
+        eCtx.beginPath(); eCtx.arc(49.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.arc(75.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.fill();
+      }
+
+      eCtx.fillStyle = '#d99566';
+      eCtx.beginPath(); eCtx.arc(64, 62, 4.5, 0, Math.PI * 2); eCtx.fill();
+
+      if (talking && Math.floor(state.time * 10) % 2 === 0) {
+        eCtx.fillStyle = '#7f1d1d';
+        eCtx.beginPath(); eCtx.ellipse(64, 75, 7, 4.5, 0, 0, Math.PI * 2); eCtx.fill();
+      } else {
+        eCtx.strokeStyle = '#9a3412'; eCtx.lineWidth = 2.5;
+        eCtx.beginPath(); eCtx.arc(64, 72, 7, 0.15 * Math.PI, 0.85 * Math.PI); eCtx.stroke();
+      }
+
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.roundRect(42, 66, 44, 11, 5); eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath(); eCtx.roundRect(41, 64, 46, 10, 5); eCtx.fill();
+    }
+
+    // =========================================================================
+    // 5. 64-BIT HD CANVAS ENGINE (1280 x 720)
+    // =========================================================================
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const calloutLayer = document.getElementById('calloutLayer');
+    const pipHeader = document.getElementById('pipHeader');
+    const pipBody = document.getElementById('pipBody');
+    const polarisSign = document.getElementById('polarisSign');
+    const lightBadge = document.getElementById('lightBadge');
+
+    function drawClassroomBG64(isDark) {
+      if (isDark) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 520);
+        bg.addColorStop(0, '#0b1324');
+        bg.addColorStop(0.65, '#132038');
+        bg.addColorStop(1, '#1e293b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1280, 515);
+
+        const drawCurtain = (x, w) => {
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(x, 40, w, 340);
+          for (let px = x + 12; px < x + w; px += 28) {
+            ctx.fillStyle = 'rgba(51, 65, 85, 0.25)';
+            ctx.fillRect(px, 40, 10, 340);
+          }
+        };
+        drawCurtain(16, 170);
+        drawCurtain(1070, 190);
+
+        // Dim green chalkboard
+        ctx.fillStyle = '#0d2e20';
+        ctx.fillRect(210, 58, 560, 210);
+        ctx.strokeStyle = '#3f2a1d'; ctx.lineWidth = 8;
+        ctx.strokeRect(210, 58, 560, 210);
+
+        // Wooden Teacher's Desk
+        const deskG = ctx.createLinearGradient(0, 512, 0, 720);
+        deskG.addColorStop(0, '#5c381e');
+        deskG.addColorStop(0.15, '#462915');
+        deskG.addColorStop(1, '#29170b');
+        ctx.fillStyle = deskG;
+        ctx.fillRect(0, 512, 1280, 208);
+        ctx.fillStyle = '#7c4e2d';
+        ctx.fillRect(0, 512, 1280, 6);
+      } else {
+        const bg = ctx.createLinearGradient(0, 0, 0, 460);
+        bg.addColorStop(0, '#fffdf5');
+        bg.addColorStop(0.65, '#f5f0e6');
+        bg.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1280, 465);
+
+        [240, 620, 980].forEach(lx => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.roundRect(lx, 12, 130, 14, 6); ctx.fill();
+          const lg = ctx.createRadialGradient(lx + 65, 22, 8, lx + 65, 22, 110);
+          lg.addColorStop(0, 'rgba(255,255,255,0.65)');
+          lg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(lx + 65, 22, 110, 0, Math.PI * 2); ctx.fill();
+        });
+
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(24, 58, 210, 230);
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath(); ctx.arc(95, 250, 62, 0, Math.PI * 2); ctx.arc(180, 240, 56, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 7;
+        ctx.strokeRect(24, 58, 210, 230);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.moveTo(16, 52); ctx.lineTo(54, 52); ctx.quadraticCurveTo(38, 175, 48, 294); ctx.lineTo(16, 294); ctx.closePath(); ctx.fill();
+
+        const cbG = ctx.createLinearGradient(0, 66, 0, 276);
+        cbG.addColorStop(0, '#14532d'); cbG.addColorStop(1, '#166534');
+        ctx.fillStyle = cbG;
+        ctx.fillRect(268, 66, 520, 206);
+        ctx.strokeStyle = '#92400e'; ctx.lineWidth = 10;
+        ctx.strokeRect(268, 66, 520, 206);
+
+        const flG = ctx.createLinearGradient(0, 440, 0, 720);
+        flG.addColorStop(0, '#e2e8f0');
+        flG.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = flG;
+        ctx.fillRect(0, 440, 1280, 280);
+      }
+    }
+
+    // Draw a crisp little tree standing perpendicular to any surface angle!
+    function drawTinyTree(x, y, normalAngleRad, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      // normalAngleRad points OUTWARD from ground; rotate so -Y is outward
+      ctx.rotate(normalAngleRad + Math.PI / 2);
+      ctx.scale(scale, scale);
+
+      // Trunk
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-3.5, -18, 7, 18);
+      // Lush leafy canopy (biology friendly!)
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath(); ctx.arc(0, -24, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(-4, -27, 8, 0, Math.PI * 2); ctx.arc(5, -24, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.arc(-3, -29, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Draw 32 cm Classroom Globe with EXACT latitude pin, surface tangent ("ground line"), tiny tree, parallel solar rays & angle arc!
+    function drawGlobe32cm64(gx, gy, radius, tiltSign, lightFrom, pinLat = null) {
+      const tiltRad = tiltSign * (23.5 * Math.PI / 180);
+
+      // Stand base shadow
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+      ctx.beginPath(); ctx.ellipse(gx, gy + radius + 54, 76, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Round black stand base & chrome stem
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.ellipse(gx, gy + radius + 48, 68, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.ellipse(gx, gy + radius + 42, 60, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(gx - 8, gy + radius + 12, 16, 32);
+
+      // Curved silver meridian arc
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(tiltRad);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(0, 0, radius + 14, -Math.PI * 0.55, Math.PI * 0.55); ctx.stroke();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, radius + 14, -Math.PI * 0.55, Math.PI * 0.55); ctx.stroke();
+
+      // Axis pins + dashed Polaris pointer ray
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-4, -radius - 20, 8, 22);
+      ctx.fillRect(-4, radius - 2, 8, 22);
+
+      if (lightFrom !== 'ambient') {
+        ctx.strokeStyle = tiltSign > 0 ? 'rgba(250, 204, 21, 0.85)' : 'rgba(239, 68, 68, 0.9)';
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(0, -radius - 20); ctx.lineTo(0, -radius - 108); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Globe Sphere
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.clip();
+
+      const oceanG = ctx.createRadialGradient(-24, -24, 15, 0, 0, radius);
+      oceanG.addColorStop(0, '#38bdf8');
+      oceanG.addColorStop(0.65, '#0284c7');
+      oceanG.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = oceanG;
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+
+      // Continents
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.ellipse(-18, -36, 46, 26, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.ellipse(26, -24, 34, 24, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath(); ctx.ellipse(-28, 12, 26, 36, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath(); ctx.ellipse(42, 42, 22, 16, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a3e635';
+      ctx.beginPath(); ctx.ellipse(-78, -20, 24, 34, 0.25, 0, Math.PI * 2); ctx.fill();
+
+      // Equator (0°)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-radius, 0); ctx.lineTo(radius, 0); ctx.stroke();
+
+      // Tropic of Cancer (23.5°N) & High Latitude (50°N) dashed latitude circles
+      const y23 = -radius * Math.sin(23.5 * Math.PI / 180);
+      const y50 = -radius * Math.sin(50 * Math.PI / 180);
+
+      ctx.strokeStyle = (pinLat === 23.5) ? '#fde047' : 'rgba(253, 224, 71, 0.35)';
+      ctx.lineWidth = (pinLat === 23.5) ? 3 : 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(-radius, y23); ctx.lineTo(radius, y23); ctx.stroke();
+
+      ctx.strokeStyle = (pinLat === 50) ? '#f472b6' : 'rgba(244, 114, 182, 0.32)';
+      ctx.lineWidth = (pinLat === 50) ? 3 : 1.5;
+      ctx.beginPath(); ctx.moveTo(-radius, y50); ctx.lineTo(radius, y50); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.restore(); // exit rotated sphere clip
+      ctx.restore(); // exit tilt rotation
+
+      // Dynamic Night Terminator & Lighting
+      if (lightFrom !== 'ambient') {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(gx, gy, radius, 0, Math.PI * 2); ctx.clip();
+
+        if (lightFrom === 'right') {
+          const sh = ctx.createLinearGradient(gx - radius, gy, gx + 14, gy);
+          sh.addColorStop(0, 'rgba(2, 6, 23, 0.9)');
+          sh.addColorStop(0.55, 'rgba(2, 6, 23, 0.72)');
+          sh.addColorStop(1, 'rgba(2, 6, 23, 0)');
+          ctx.fillStyle = sh;
+          ctx.fillRect(gx - radius, gy - radius, radius * 2, radius * 2);
+        } else {
+          const sh = ctx.createLinearGradient(gx + radius, gy, gx - 14, gy);
+          sh.addColorStop(0, 'rgba(2, 6, 23, 0.9)');
+          sh.addColorStop(0.55, 'rgba(2, 6, 23, 0.72)');
+          sh.addColorStop(1, 'rgba(2, 6, 23, 0)');
+          ctx.fillStyle = sh;
+          ctx.fillRect(gx - radius, gy - radius, radius * 2, radius * 2);
+        }
+        ctx.restore();
+      }
+
+      // Crisp sphere outline
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(gx, gy, radius, 0, Math.PI * 2); ctx.stroke();
+
+      // If pinLat is provided (Step 1), compute exact world point on the lit limb & draw ground tangent + tiny tree + parallel rays + angle indicator!
+      if (pinLat !== null && lightFrom !== 'ambient') {
+        const phiRad = pinLat * Math.PI / 180;
+        const axisRad = tiltSign * (23.5 * Math.PI / 180);
+        // Unit North Pole vector in screen space (x right, y down)
+        const Nx = Math.sin(axisRad);
+        const Ny = -Math.cos(axisRad);
+        // Unit Equator vector pointing toward the LIT side
+        // Right side: (+cos(axisRad), +sin(axisRad)); Left side: (-cos(axisRad), -sin(axisRad))
+        const litSign = (lightFrom === 'right') ? 1 : -1;
+        const Ex = litSign * Math.cos(axisRad);
+        const Ey = litSign * Math.sin(axisRad);
+
+        // Exact outward surface normal at pinLat on the lit limb
+        const ux = Math.cos(phiRad) * Ex + Math.sin(phiRad) * Nx;
+        const uy = Math.cos(phiRad) * Ey + Math.sin(phiRad) * Ny;
+
+        const px = gx + radius * ux;
+        const py = gy + radius * uy;
+        const normalAngle = Math.atan2(uy, ux);
+
+        // Surface tangent vector (perpendicular to normal)
+        const tx = -uy;
+        const ty = ux;
+
+        // 1. Draw 3 crisp parallel yellow solar rays hitting right at (px, py)
+        const rayStartX = (lightFrom === 'right') ? px + 185 : px - 185;
+        const rayDirX = (lightFrom === 'right') ? -1 : 1; // unit vector pointing from Sun to pin
+
+        // Soft beam band behind the 3 rays
+        const bandG = ctx.createLinearGradient(rayStartX, py, px, py);
+        bandG.addColorStop(0, 'rgba(254, 240, 138, 0.12)');
+        bandG.addColorStop(1, 'rgba(254, 240, 138, 0.36)');
+        ctx.fillStyle = bandG;
+        ctx.fillRect(Math.min(rayStartX, px), py - 24, Math.abs(px - rayStartX), 48);
+
+        [-20, 0, 20].forEach((dy, idx) => {
+          const ry = py + dy;
+          // Exact intersection on sphere limb (or stop cleanly near tangent)
+          ctx.strokeStyle = idx === 1 ? '#fde047' : 'rgba(253, 224, 71, 0.75)';
+          ctx.lineWidth = idx === 1 ? 3.5 : 2;
+          ctx.beginPath();
+          ctx.moveTo(rayStartX, ry);
+          ctx.lineTo(px - rayDirX * 6, ry);
+          ctx.stroke();
+
+          // Arrowhead pointing into the surface
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(px - rayDirX * 2, ry);
+          ctx.lineTo(px - rayDirX * 13, ry - 5);
+          ctx.lineTo(px - rayDirX * 13, ry + 5);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 2. Draw crisp WHITE SURFACE TANGENT LINE (= Flat ground plane at this latitude!)
+        const tanLen = 58;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(px - tx * tanLen, py - ty * tanLen);
+        ctx.lineTo(px + tx * tanLen, py + ty * tanLen);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(px - tx * tanLen, py - ty * tanLen);
+        ctx.lineTo(px + tx * tanLen, py + ty * tanLen);
+        ctx.stroke();
+
+        // 3. Draw tiny tree standing upright (perpendicular to tangent line)
+        drawTinyTree(px, py, normalAngle, 0.85);
+
+        // 4. Draw exact ANGLE SYMBOL (∟ 90° square OR acute arc ∠) between incoming ray & ground tangent!
+        const toSunX = -rayDirX; // unit vector pointing from pin TOWARD Sun (+1 if right, -1 if left)
+        const toSunY = 0;
+
+        // Pick the tangent direction that forms an acute/90° angle with toSun (dot >= 0)
+        let gtX = tx, gtY = ty;
+        if (gtX * toSunX + gtY * toSunY < 0) { gtX = -tx; gtY = -ty; }
+        // If exactly 90° (dot ~ 0), pick downward tangent so square sits neatly below the ray
+        if (Math.abs(gtX * toSunX + gtY * toSunY) < 0.02 && gtY < 0) { gtX = -gtX; gtY = -gtY; }
+
+        const metrics = getSolarMetrics(state.globeMode, pinLat);
+        if (Math.abs(metrics.altDeg - 90) < 0.5) {
+          // Crisp 90° right-angle square symbol!
+          const sz = 18;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+          ctx.beginPath();
+          ctx.moveTo(px + toSunX * sz, py + toSunY * sz);
+          ctx.lineTo(px + (toSunX + gtX) * sz, py + (toSunY + gtY) * sz);
+          ctx.lineTo(px + gtX * sz, py + gtY * sz);
+          ctx.stroke();
+          ctx.lineTo(px, py);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Crisp acute angle wedge arc!
+          const aSun = Math.atan2(toSunY, toSunX);
+          const aTan = Math.atan2(gtY, gtX);
+          // Shortest angular sweep
+          let diff = aTan - aSun;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.arc(px, py, 32, aSun, aSun + diff, diff < 0);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, 32, aSun, aSun + diff, diff < 0);
+          ctx.stroke();
+        }
+
+        // 5. Red Pin Dot right on the latitude point
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Compute North Pole tip for callout arrow
+        const npX = gx + (radius + 20) * Nx;
+        const npY = gy + (radius + 20) * Ny;
+
+        return { px, py, npX, npY, toSunX, gtX, gtY };
+      }
+      return null;
+    }
+
+    function drawBlackFlashlight64(fx, fy, dir) {
+      ctx.save();
+      ctx.translate(fx, fy);
+      if (dir < 0) ctx.scale(-1, 1);
+
+      // Aluminum black body
+      const fg = ctx.createLinearGradient(0, -16, 0, 16);
+      fg.addColorStop(0, '#475569');
+      fg.addColorStop(0.35, '#1e293b');
+      fg.addColorStop(1, '#020617');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.roundRect(-58, -15, 96, 30, 6); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(34, -22, 24, 44, 6); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(54, -17, 5, 34);
+
+      ctx.restore();
+    }
+
+    // Draw PiP Box Shell (Top-Right)
+    function drawPiPShell64(borderColor = '#34d399') {
+      const bx = 838, by = 22, bw = 414, bh = 446;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+      ctx.beginPath(); ctx.roundRect(bx + 6, by + 6, bw, bh, 16); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill();
+      ctx.strokeStyle = borderColor; ctx.lineWidth = 4.5; ctx.stroke();
+      return { bx, by, bw, bh };
+    }
+
+    // Draw Step 1 PiP (Option A: Ground-level view with flat soil, grid units, tree + shadow, and exact solar angle!)
+    function drawStep1GroundPiP64() {
+      const m = getSolarMetrics(state.globeMode, state.pinLat);
+      const isWrong = state.globeMode === 'wrong';
+      const borderCol = isWrong ? '#ef4444' : (m.altDeg >= 60 ? '#f59e0b' : '#38bdf8');
+      const { bx, by, bw } = drawPiPShell64(borderCol);
+
+      const ix = bx + 16, iy = by + 52, iw = bw - 32, ih = 258;
+      const groundY = iy + 194;
+      const cx = ix + iw / 2;
+
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 12); ctx.clip();
+
+      // Sky gradient inside ground-level view (warm sunlit blue in summer, pale cool blue in winter)
+      const skyG = ctx.createLinearGradient(0, iy, 0, groundY);
+      if (m.altDeg >= 60) {
+        skyG.addColorStop(0, '#0284c7');
+        skyG.addColorStop(0.65, '#7dd3fc');
+        skyG.addColorStop(1, '#fef9c3');
+      } else {
+        skyG.addColorStop(0, '#0f172a');
+        skyG.addColorStop(0.6, '#1e3a5f');
+        skyG.addColorStop(1, '#64748b');
+      }
+      ctx.fillStyle = skyG;
+      ctx.fillRect(ix, iy, iw, groundY - iy);
+
+      // Flat horizontal ground cross-section (green grass top + brown soil divided into equal 1-unit blocks!)
+      const soilG = ctx.createLinearGradient(0, groundY, 0, iy + ih);
+      soilG.addColorStop(0, '#16a34a');
+      soilG.addColorStop(0.18, '#15803d');
+      soilG.addColorStop(0.24, '#78350f');
+      soilG.addColorStop(1, '#451a03');
+      ctx.fillStyle = soilG;
+      ctx.fillRect(ix, groundY, iw, iy + ih - groundY);
+
+      // Equal-width ground grid unit markers (unit = 54px = exact 90° beam width!)
+      const beamW = 54;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.5;
+      for (let gx = cx - beamW * 3.5; gx <= cx + beamW * 3.5; gx += beamW) {
+        ctx.beginPath(); ctx.moveTo(gx, groundY); ctx.lineTo(gx, groundY + 42); ctx.stroke();
+      }
+      // Crisp horizontal white ground reference line
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(ix, groundY); ctx.lineTo(ix + iw, groundY); ctx.stroke();
+
+      // Incoming parallel solar beam (constant perpendicular width = 54px = 100% energy!)
+      const altRad = m.altDeg * Math.PI / 180;
+      const footprintW = beamW / Math.sin(altRad); // 54px at 90°, ~79px at 43°, ~190px at 16.5°
+      const halfFoot = footprintW / 2;
+
+      // Ray direction from sky (upper-left) down to ground center (cx, groundY)
+      const rayLen = 280;
+      const skyDx = -Math.cos(altRad) * rayLen;
+      const skyDy = -Math.sin(altRad) * rayLen;
+
+      // Translucent golden beam polygon (constant energy, intensity scales with sin(alt)!)
+      const beamAlpha = 0.22 + (m.intensityPct / 100) * 0.42;
+      const bg = ctx.createLinearGradient(cx + skyDx, groundY + skyDy, cx, groundY);
+      bg.addColorStop(0, `rgba(254, 240, 138, ${beamAlpha * 0.55})`);
+      bg.addColorStop(1, `rgba(254, 240, 138, ${beamAlpha})`);
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfFoot + skyDx, groundY + skyDy);
+      ctx.lineTo(cx + halfFoot + skyDx, groundY + skyDy);
+      ctx.lineTo(cx + halfFoot, groundY);
+      ctx.lineTo(cx - halfFoot, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3 crisp parallel yellow rays with arrowheads
+      [-halfFoot + 4, 0, halfFoot - 4].forEach((offset, idx) => {
+        const hitX = cx + offset;
+        ctx.strokeStyle = idx === 1 ? '#fde047' : 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = idx === 1 ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(hitX + skyDx, groundY + skyDy);
+        ctx.lineTo(hitX, groundY - 2);
+        ctx.stroke();
+
+        // Arrowhead along ray direction
+        const arrAngle = Math.atan2(-skyDy, -skyDx);
+        ctx.save();
+        ctx.translate(hitX, groundY - 2);
+        ctx.rotate(arrAngle);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-11, -4.5); ctx.lineTo(-11, 4.5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      });
+
+      // Glowing illuminated ground strip showing exact footprint stretch!
+      const stripG = ctx.createLinearGradient(cx - halfFoot, groundY, cx + halfFoot, groundY);
+      const glowA = 0.35 + (m.intensityPct / 100) * 0.65;
+      stripG.addColorStop(0, `rgba(254, 240, 138, ${glowA * 0.6})`);
+      stripG.addColorStop(0.5, `rgba(255, 255, 230, ${glowA})`);
+      stripG.addColorStop(1, `rgba(254, 240, 138, ${glowA * 0.6})`);
+      ctx.fillStyle = stripG;
+      ctx.fillRect(cx - halfFoot, groundY - 3, footprintW, 9);
+
+      // Footprint width bracket under the ground line
+      const brY = groundY + 26;
+      ctx.strokeStyle = m.altDeg >= 60 ? '#fde047' : '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfFoot, brY - 8); ctx.lineTo(cx - halfFoot, brY);
+      ctx.lineTo(cx + halfFoot, brY); ctx.lineTo(cx + halfFoot, brY - 8);
+      ctx.stroke();
+
+      // Tree shadow on the ground (short under trunk at 90°, stretches long to the RIGHT at acute angle!)
+      const treeH = 44;
+      const shadowLen = Math.min(130, treeH / Math.tan(Math.max(0.22, altRad)));
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(cx + shadowLen * 0.52, groundY + 2, Math.max(12, shadowLen * 0.55), 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Biology-friendly upright green tree standing right on the ground center!
+      drawTinyTree(cx, groundY, -Math.PI / 2, 1.35);
+
+      // Exact Angle Symbol (∟ 90° or ∠ acute arc) at ground intersection!
+      if (Math.abs(m.altDeg - 90) < 0.5) {
+        const s = 18;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+        ctx.fillRect(cx - s, groundY - s, s, s);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(cx - s, groundY - s, s, s);
+      } else {
+        // Angle arc between negative X axis (flat ground left) and incoming ray vector (skyDx, skyDy)
+        const rayUpAngle = Math.atan2(skyDy, skyDx); // in (-PI, -PI/2)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+        ctx.beginPath();
+        ctx.moveTo(cx, groundY);
+        ctx.arc(cx, groundY, 44, -Math.PI, rayUpAngle, false);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, groundY, 44, -Math.PI, rayUpAngle, false);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      return { cx, groundY, brY, metrics: m };
+    }
+
+    // Draw Step 2 & 3 Lab Scene: Smartphone + Toilet Paper Tube + Tilting Graph Clipboard
+    function drawGraphLabScene64(tiltDeg, lightOn, showBlue, showRed) {
+      const deskY = 512;
+      ctx.fillStyle = '#334155'; ctx.fillRect(92, deskY - 24, 154, 24);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(96, deskY - 40, 146, 16);
+      ctx.fillStyle = '#d6b48c'; ctx.fillRect(102, deskY - 54, 136, 14);
+
+      const phoneX = 242, phoneY = deskY - 196;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.roundRect(phoneX - 8, phoneY, 22, 196, 7); ctx.fill();
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(phoneX + 8, phoneY + 4, 7, 188);
+
+      const tubeX = phoneX + 14;
+      const tubeY = phoneY + 26;
+      const tubeLen = 148, tubeH = 62;
+
+      const boardPivotX = 632;
+      const boardPivotY = deskY - 4;
+      const tiltRad = (90 - tiltDeg) * (Math.PI / 180);
+
+      if (lightOn) {
+        const beamG = ctx.createLinearGradient(tubeX + tubeLen, tubeY + 31, boardPivotX + 60, tubeY + 31);
+        beamG.addColorStop(0, 'rgba(255, 255, 240, 0.85)');
+        beamG.addColorStop(0.7, 'rgba(255, 255, 230, 0.42)');
+        beamG.addColorStop(1, 'rgba(255, 255, 230, 0.08)');
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(tubeX + tubeLen, tubeY + 6);
+        ctx.lineTo(boardPivotX + 90 * Math.sin(tiltRad), tubeY - 12);
+        ctx.lineTo(boardPivotX + 90 * Math.sin(tiltRad), tubeY + tubeH + 14);
+        ctx.lineTo(tubeX + tubeLen, tubeY + tubeH - 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const cg = ctx.createLinearGradient(0, tubeY, 0, tubeY + tubeH);
+      cg.addColorStop(0, '#c29b70');
+      cg.addColorStop(0.35, '#dbb98f');
+      cg.addColorStop(0.85, '#9c7349');
+      cg.addColorStop(1, '#785330');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.roundRect(tubeX, tubeY, tubeLen, tubeH, 6); ctx.fill();
+      ctx.strokeStyle = '#5c3c1e'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(92, 60, 30, 0.35)';
+      ctx.beginPath(); ctx.moveTo(tubeX + 44, tubeY); ctx.lineTo(tubeX + 76, tubeY + tubeH); ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(tubeX - 10, tubeY - 2, 24, tubeH + 4);
+      ctx.fillStyle = lightOn ? '#fef9c3' : '#3e2723';
+      ctx.beginPath(); ctx.ellipse(tubeX + tubeLen, tubeY + tubeH / 2, 10, tubeH / 2 - 2, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.translate(boardPivotX, boardPivotY);
+      ctx.rotate(tiltRad);
+
+      const bh = 285;
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.roundRect(-6, -bh, 22, bh, 5); ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-10, -bh + 12, 12, bh - 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.roundRect(-14, -bh + 2, 22, 24, 4); ctx.fill();
+
+      if (lightOn) {
+        const stretch = 1 / Math.sin(tiltDeg * Math.PI / 180);
+        const spotLen = 46 * stretch;
+        const spotAlpha = Math.min(0.95, 0.9 / Math.sqrt(stretch));
+        ctx.fillStyle = `rgba(255, 255, 220, ${spotAlpha})`;
+        ctx.fillRect(-13, -172 - spotLen / 2, 10, spotLen);
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(boardPivotX, boardPivotY, 64, -Math.PI, -Math.PI + (tiltDeg * Math.PI / 180));
+      ctx.stroke();
+
+      const { bx, by, bw: pbw } = drawPiPShell64(showRed ? '#ef4444' : '#38bdf8');
+      const gx = bx + 22, gy = by + 56, gw = pbw - 44, gh = 266;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 8); ctx.fill();
+
+      const cell = 18;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      for (let x = gx + cell; x < gx + gw; x += cell) {
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy + gh); ctx.stroke();
+      }
+      for (let y = gy + cell; y < gy + gh; y += cell) {
+        ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
+      }
+
+      const gcx = gx + gw / 2;
+      const gcy = gy + gh / 2;
+      const baseR = 44;
+      const stretch = 1 / Math.sin(tiltDeg * Math.PI / 180);
+      const curRy = baseR * stretch;
+
+      if (lightOn) {
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 8); ctx.clip();
+        const intensity = 1 / stretch;
+        const lg = ctx.createRadialGradient(gcx, gcy, 6, gcx, gcy, curRy * 1.05);
+        lg.addColorStop(0, `rgba(254, 240, 138, ${0.42 + intensity * 0.48})`);
+        lg.addColorStop(0.75, `rgba(253, 224, 71, ${0.2 + intensity * 0.35})`);
+        lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.ellipse(gcx, gcy, baseR * 1.05, curRy * 1.05, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      if (showBlue) {
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(gcx, gcy, baseR, 0, Math.PI * 2 * state.blueDrawProg);
+        ctx.stroke();
+      }
+
+      if (showRed) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(gcx, gcy, baseR + 2, Math.min(122, curRy), 0, 0, Math.PI * 2 * state.redDrawProg);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(gx + 20, gy); ctx.lineTo(gx + 85, gy); ctx.lineTo(gx + 25, gy + gh); ctx.lineTo(gx, gy + gh);
+      ctx.closePath(); ctx.fill();
+
+      return { stretch, cells: Math.round(16 * stretch), intensityPct: Math.round(100 / stretch) };
+    }
+
+    // Draw Bright Classroom Team Tables + Einstein for Steps 4 & 5
+    function drawBrightClassroomScene64(isPeerCheck) {
+      const ex = 155, ey = 328;
+      ctx.fillStyle = 'rgba(15,23,42,0.2)';
+      ctx.beginPath(); ctx.ellipse(ex + 42, ey + 240, 44, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#451a03'; ctx.fillRect(ex + 18, ey + 152, 22, 74); ctx.fillRect(ex + 46, ey + 152, 22, 74);
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(ex + 14, ey + 222, 28, 14, 4); ctx.roundRect(ex + 44, ey + 222, 28, 14, 4); ctx.fill();
+      const jg = ctx.createLinearGradient(ex, ey + 72, ex, ey + 162);
+      jg.addColorStop(0, '#855833'); jg.addColorStop(1, '#5c381a');
+      ctx.fillStyle = jg; ctx.beginPath(); ctx.roundRect(ex + 4, ey + 72, 78, 86, 14); ctx.fill();
+      ctx.fillStyle = '#d6c0a1'; ctx.fillRect(ex + 25, ey + 76, 36, 78);
+      ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.moveTo(ex + 29, ey + 76); ctx.lineTo(ex + 43, ey + 98); ctx.lineTo(ex + 57, ey + 76); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(ex + 43, ey + 34, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex + 22, ey + 30, 17, 0, Math.PI * 2); ctx.arc(ex + 64, ey + 30, 17, 0, Math.PI * 2); ctx.arc(ex + 43, ey + 18, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.roundRect(ex + 22, ey + 22, 42, 46, 15); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(ex + 34, ey + 40, 3.2, 0, Math.PI * 2); ctx.arc(ex + 52, ey + 40, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(ex + 26, ey + 48, 34, 10, 5); ctx.fill();
+
+      if (isPeerCheck) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.roundRect(ex + 46, ey + 55, 22, 10, 4); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.stroke();
+        if (state.whistleActive > 0) {
+          for (let r = 1; r <= 3; r++) {
+            const rad = 18 + r * 18 + ((30 - state.whistleActive) * 1.2);
+            ctx.strokeStyle = `rgba(245, 158, 11, ${Math.max(0, 1 - r * 0.28)})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(ex + 70, ey + 60, rad, -0.6, 0.6); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.roundRect(22, 534, 240, 165, 10); ctx.fill();
+        ctx.fillStyle = '#b45309'; ctx.fillRect(28, 540, 228, 22);
+        drawGlobe32cm64(134, 462, 52, 1, 'ambient');
+      }
+
+      const drawStudent = (sx, sy) => {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(sx, sy - 34, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.arc(sx, sy - 28, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(sx - 5, sy - 30, 2.2, 0, Math.PI * 2); ctx.arc(sx + 5, sy - 30, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(sx - 26, sy - 10, 52, 52, 10); ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx - 16, sy + 2, 12, 5);
+      };
+
+      if (!isPeerCheck) {
+        drawStudent(415, 470);
+        drawStudent(515, 456);
+        drawStudent(615, 470);
+
+        const deskG = ctx.createLinearGradient(0, 494, 0, 680);
+        deskG.addColorStop(0, '#c27438'); deskG.addColorStop(1, '#7c3f14');
+        ctx.fillStyle = deskG;
+        ctx.beginPath(); ctx.roundRect(330, 494, 380, 178, 14); ctx.fill();
+        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 4; ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(458, 522, 124, 92, 5); ctx.fill();
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = i < state.checkedCityIdx ? '#10b981' : '#cbd5e1';
+          ctx.fillRect(472, 536 + i * 18, 12, 10);
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(492, 538 + i * 18, 76, 6);
+        }
+      } else {
+        const tables = [{ x: 325, y: 492 }, { x: 585, y: 492 }];
+        tables.forEach(tb => {
+          drawStudent(tb.x + 58, tb.y - 26);
+          drawStudent(tb.x + 138, tb.y - 26);
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath(); ctx.roundRect(tb.x, tb.y, 196, 134, 10); ctx.fill();
+          ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3; ctx.stroke();
+        });
+
+        const p = state.swapProg;
+        const paper1X = 390 + p * 260;
+        const paper1Y = 532 - Math.sin(p * Math.PI) * 34;
+        const paper2X = 650 - p * 260;
+        const paper2Y = 552 + Math.sin(p * Math.PI) * 34;
+
+        const drawSheet = (px, py, col) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.roundRect(px, py, 64, 48, 4); ctx.fill();
+          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = col; ctx.fillRect(px + 10, py + 12, 42, 5);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 10, py + 24, 34, 4);
+        };
+        drawSheet(paper1X, paper1Y, '#0284c7');
+        drawSheet(paper2X, paper2Y, '#10b981');
+
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(466, 514); ctx.quadraticCurveTo(555, 456, 644, 514); ctx.stroke();
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath(); ctx.moveTo(648, 516); ctx.lineTo(632, 502); ctx.lineTo(630, 520); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(644, 606); ctx.quadraticCurveTo(555, 658, 466, 606); ctx.stroke();
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.moveTo(462, 604); ctx.lineTo(478, 618); ctx.lineTo(480, 600); ctx.closePath(); ctx.fill();
+      }
+
+      const { bx, by, bw } = drawPiPShell64(isPeerCheck ? '#10b981' : '#38bdf8');
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(bx + 18, by + 54, bw - 36, 266, 10); ctx.fill();
+
+      for (let i = 0; i < 4; i++) {
+        const ry = by + 72 + i * 58;
+        const done = isPeerCheck ? state.swapped : (i < state.checkedCityIdx);
+        ctx.fillStyle = done ? (CITIES_CASE[i].isFake ? '#fef2f2' : '#ecfdf5') : '#f1f5f9';
+        ctx.beginPath(); ctx.roundRect(bx + 28, ry, bw - 56, 48, 8); ctx.fill();
+        ctx.strokeStyle = done ? (CITIES_CASE[i].isFake ? '#f87171' : '#34d399') : '#cbd5e1';
+        ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    function renderCallouts64(list) {
+      calloutLayer.innerHTML = '';
+      list.forEach(c => {
+        if (c.ax != null && c.ay != null) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(c.ax, c.ay); ctx.lineTo(c.lx, c.ly); ctx.stroke();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(c.ax, c.ay, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(c.ax, c.ay, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+        const el = document.createElement('div');
+        el.className = `callout-tag ${c.variant || 'dark'} ${c.align === 'center' ? 'align-center' : c.align === 'right' ? 'align-right' : ''}`;
+        el.style.left = `${(c.lx / 1280) * 100}%`;
+        el.style.top = `${(c.ly / 720) * 100}%`;
+        el.textContent = c.label;
+        calloutLayer.appendChild(el);
+      });
+    }
+
+    // =========================================================================
+    // 6. MAIN 60 FPS RENDER LOOP
+    // =========================================================================
+    let lastTs = 0;
+    function render(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      state.tick++;
+      state.time += dt;
+
+      if (state.talking) {
+        state.twAcc += dt;
+        while (state.twAcc >= 0.02 && state.twIdx < state.twText.length) {
+          state.twAcc -= 0.02;
+          state.twIdx++;
+          document.getElementById('rpgText').textContent = state.twText.slice(0, state.twIdx);
+        }
+        if (state.twIdx >= state.twText.length) state.talking = false;
+      }
+
+      if (state.blueCircleDrawn && state.blueDrawProg < 1) state.blueDrawProg = Math.min(1, state.blueDrawProg + dt * 2.4);
+      if (state.redOvalDrawn && state.redDrawProg < 1) state.redDrawProg = Math.min(1, state.redDrawProg + dt * 2.2);
+      if (state.whistleActive > 0) state.whistleActive--;
+      if (state.swapped && state.swapProg < 1) state.swapProg = Math.min(1, state.swapProg + dt * 1.8);
+
+      const isDarkScene = state.step < 3 || (state.step === 3 && !state.lightsOn);
+      ctx.clearRect(0, 0, 1280, 720);
+      drawClassroomBG64(isDarkScene);
+
+      lightBadge.textContent = isDarkScene ? '🌑 ห้องมืด (00–15 น.)' : '☀️ เปิดไฟสว่างปกติ (15–30 น.)';
+      lightBadge.classList.toggle('bright', !isDarkScene);
+      polarisSign.style.display = (state.step === 0 || state.step === 4) ? 'block' : 'none';
+
+      const callouts = [];
+
+      if (state.step === 0) {
+        // Step 1: Enhanced 32 cm Globe with Latitude Pin, White Ground Tangent, Tiny Tree, Parallel Rays & Ground-Level PiP!
+        const isSummer = state.globeMode === 'summer';
+        const isWrong = state.globeMode === 'wrong';
+        const latName = state.pinLat === 23.5 ? '23.5°N (เส้นทรอปิกฯ)' : '50°N (ลอนดอน)';
+        const m = getSolarMetrics(state.globeMode, state.pinLat);
+        const angleStr = Math.abs(m.altDeg - 90) < 0.5 ? '∟ 90°' : `∠ ${m.altDeg}°`;
+
+        let pinInfo;
+        if (isSummer) {
+          // June: Globe LEFT, flashlight RIGHT aligned at pin height!
+          pinInfo = drawGlobe32cm64(290, 428, 124, +1, 'right', state.pinLat);
+          drawBlackFlashlight64(686, pinInfo.py, -1);
+
+          callouts.push({
+            ax: pinInfo.npX, ay: pinInfo.npY, lx: 340, ly: 204,
+            label: '✅ แกนเอียง 23.5° ชี้ ★ ทิศดาวเหนือ', variant: 'ok'
+          });
+          callouts.push({
+            lx: pinInfo.px + 42, ly: pinInfo.py + 38,
+            label: `${angleStr} (พื้นดิน ${state.pinLat}°N)`,
+            variant: 'angle-chip hot'
+          });
+        } else if (!isWrong) {
+          // December: Globe RIGHT, flashlight LEFT aligned at pin height!
+          pinInfo = drawGlobe32cm64(575, 428, 124, +1, 'left', state.pinLat);
+          drawBlackFlashlight64(192, pinInfo.py, +1);
+
+          callouts.push({
+            ax: pinInfo.npX, ay: pinInfo.npY, lx: 250, ly: 204,
+            label: '✅ ย้ายฝั่งแต่ห้ามบิดแกน (ชี้ ★ ดาวเหนือเดิม)', variant: 'ok'
+          });
+          callouts.push({
+            lx: pinInfo.px - 42, ly: pinInfo.py - 38,
+            label: `${angleStr} (พื้นดิน ${state.pinLat}°N)`,
+            variant: 'angle-chip cold', align: 'right'
+          });
+        } else {
+          // Wrong Mistake: Flipped axis toward flashlight!
+          pinInfo = drawGlobe32cm64(575, 428, 124, -1, 'left', state.pinLat);
+          drawBlackFlashlight64(192, pinInfo.py, +1);
+
+          callouts.push({
+            ax: pinInfo.npX, ay: pinInfo.npY, lx: 46, ly: 204,
+            label: '❌ แกนชี้ผิดทิศ! ไม่ได้ชี้ป้าย ★ ทิศดาวเหนือ', variant: 'warn'
+          });
+          callouts.push({
+            lx: pinInfo.px - 42, ly: pinInfo.py + 38,
+            label: `${angleStr} (กลายเป็นหน้าร้อนอีก!)`,
+            variant: 'warn', align: 'right'
+          });
+        }
+
+        // Draw Ground-Level PiP (Option A) + crisp HTML badges inside it
+        const gpip = drawStep1GroundPiP64();
+        pipHeader.textContent = `มุมมองพื้นดินที่ ${latName} • ${isSummer ? 'มิ.ย.' : (isWrong ? '❌ บิดแกนผิด' : 'ธ.ค.')}`;
+
+        // Angle badge inside PiP right beside the tree/ray intersection
+        callouts.push({
+          lx: gpip.cx - 46, ly: gpip.groundY - 46,
+          label: angleStr,
+          variant: m.altDeg >= 60 ? 'angle-chip hot' : 'angle-chip cold',
+          align: 'right'
+        });
+
+        // Footprint stretch label under ground bracket
+        callouts.push({
+          lx: gpip.cx, ly: gpip.brY + 18,
+          label: `แสงแผ่กว้าง ${m.areaRatio.toFixed(1)} ช่องดิน`,
+          variant: m.altDeg >= 60 ? 'highlight' : 'sky',
+          align: 'center'
+        });
+
+        // Bottom metrics summary inside PiP
+        if (isWrong) {
+          pipBody.innerHTML = `<div class="pip-metrics"><strong>⚠️ ห้ามบิดแกนลูกโลกตามไฟฉาย!</strong><br>ถ้าบิดขั้วโลกเหนือออกจากดาวเหนือ ซีกโลกเหนือจะได้รับมุมสูง <strong>${m.altDeg}°</strong> จนร้อนตลอดทั้งปี</div>`;
+        } else if (m.altDeg >= 60) {
+          pipBody.innerHTML = `<div class="pip-metrics"><strong>☀️ ฤดูร้อน (${latName})</strong><br>มุมแสงชนพื้นดิน <strong>${angleStr}</strong> → แสงกระจุกแค่ <strong>${m.areaRatio.toFixed(1)} ช่อง</strong> • พลังงานเข้ม <strong>${m.intensityPct}%/ช่อง</strong> (เงาต้นไม้สั้น)</div>`;
+        } else {
+          pipBody.innerHTML = `<div class="pip-metrics"><strong>❄️ ฤดูหนาว (${latName})</strong><br>มุมแหลมแค่ <strong>${angleStr}</strong> → แสงแผ่บาน <strong>${m.areaRatio.toFixed(1)} ช่อง</strong> • พลังงานเจือจางเหลือ <strong>${m.intensityPct}%/ช่อง</strong> (เงาทอดยาว)</div>`;
+        }
+      }
+      else if (state.step === 1) {
+        const m = drawGraphLabScene64(90, state.phoneLightOn, state.blueCircleDrawn, false);
+        pipHeader.textContent = 'กระดาษกราฟ 1×1 ซม. : แฟ้มตั้งตรง 90°';
+        pipBody.innerHTML = `<div class="pip-metrics"><strong>🔵 วงกลมสีน้ำเงิน (ตั้งฉาก 90°)</strong><br>พื้นที่รับแสง: <strong>~${m.cells} ช่อง</strong> • ความเข้มพลังงาน: <strong>${m.intensityPct}%/ช่อง</strong></div>`;
+        callouts.push({ ax: 315, ay: 365, lx: 42, ly: 210, label: 'มือถือวางนิ่ง + แกนกระดาษทิชชู', variant: 'dark' });
+        callouts.push({ ax: 632, ay: 295, lx: 445, ly: 175, label: 'แฟ้มตั้งตรง 90° → ลากวงสีน้ำเงินวงเดียว', variant: 'sky' });
+      }
+      else if (state.step === 2) {
+        const m = drawGraphLabScene64(state.boardAngle, true, true, state.redOvalDrawn);
+        pipHeader.textContent = `เทียบวงสีน้ำเงิน (90°) vs เอนแฟ้ม (${Math.round(state.boardAngle)}°)`;
+        pipBody.innerHTML = `<div class="pip-metrics"><strong>🔴 พื้นที่รับแสงมุม ${Math.round(state.boardAngle)}°</strong><br>ยืดขยายเป็น <strong>~${m.cells} ช่อง (${m.stretch.toFixed(2)}×)</strong> • ความเข้มเหลือ <strong>${m.intensityPct}%/ช่อง</strong></div>`;
+        callouts.push({ ax: 315, ay: 365, lx: 42, ly: 210, label: '🔒 ล็อกมือถือให้นิ่ง! ห้ามขยับเข้า–ออก', variant: 'highlight' });
+        callouts.push({ ax: 655, ay: 445, lx: 455, ly: 175, label: `เอนแฟ้มลง ${Math.round(state.boardAngle)}° → แสงยืดบานออก`, variant: state.boardAngle <= 40 ? 'warn' : 'sky' });
+      }
+      else if (state.step === 3) {
+        if (state.lightsOn) {
+          drawBrightClassroomScene64(false);
+          pipHeader.textContent = `ใบงานจับผิด 4 เมือง (${state.checkedCityIdx}/4 เมือง)`;
+          let rowsHtml = '';
+          CITIES_CASE.forEach((c, idx) => {
+            if (idx < state.checkedCityIdx) {
+              rowsHtml += `<div style="margin-bottom:3px;color:${c.isFake ? '#fca5a5' : '#6ee7b7'}"><strong>${idx + 1}. ${c.name}:</strong> ${c.truth}</div>`;
+            } else {
+              rowsHtml += `<div style="margin-bottom:3px;color:#94a3b8">${idx + 1}. ${c.name} — ${c.claim} (รอวิเคราะห์)</div>`;
+            }
+          });
+          pipBody.innerHTML = `<div class="pip-metrics">${rowsHtml}</div>`;
+          callouts.push({ ax: 520, ay: 560, lx: 340, ly: 345, label: '📄 กลุ่มละ 1 แผ่นเดียว ให้สุมหัวช่วยกันติ๊ก', variant: 'ok' });
+          callouts.push({ lx: 422, ly: 495, label: 'ส.ส.', variant: 'sky', align: 'center' });
+        } else {
+          drawPiPShell64('#facc15');
+          pipHeader.textContent = 'จบครึ่งแรก (15 น.) — พร้อมเปิดไฟสว่าง';
+          pipBody.innerHTML = `<div class="pip-metrics">กดปุ่ม <strong>“💡 เปิดม่าน-เปิดไฟห้องสว่าง”</strong> ด้านล่างเพื่อเริ่มช่วงใบงานจับผิด 4 เมืองครับ</div>`;
+          callouts.push({ lx: 420, ly: 340, label: '💡 กดเปิดม่าน-เปิดไฟเพดานเพื่อเริ่มครึ่งหลัง!', variant: 'highlight', align: 'center' });
+        }
+      }
+      else if (state.step === 4) {
+        drawBrightClassroomScene64(true);
+        pipHeader.textContent = state.stamped ? '✅ ตรวจเฉลย & ปั๊มตราครบทุกกลุ่ม' : 'Peer Check : สลับใบงานตามเข็มนาฬิกา';
+        pipBody.innerHTML = `<div class="pip-metrics">
+          <div>${state.whistleActive > 0 || state.swapped ? '✅' : '⬜'} 1. เป่านกหวีดส่งสัญญาณหมดเวลา</div>
+          <div>${state.swapped ? '✅' : '⬜'} 2. สลับใบงาน A4 ตามเข็มนาฬิกาให้โต๊ะข้างๆ</div>
+          <div>${state.stamped ? '✅' : '⬜'} 3. หมุนลูกโลก 32 ซม. เฉลย + ปั๊มตราพาสปอร์ต</div>
+        </div>`;
+        callouts.push({ ax: 134, ay: 462, lx: 38, ly: 315, label: '🌍 ลูกโลก 32 ซม. พร้อมเฉลยหน้าชั้น', variant: 'ok' });
+        if (state.swapped) {
+          callouts.push({ lx: 555, ly: 432, label: '🔄 สลับใบงานตามเข็มนาฬิกา!', variant: 'highlight', align: 'center' });
+        }
+        if (state.stamped) {
+          callouts.push({ lx: 440, ly: 668, label: '🛂 ปั๊มตราพาสปอร์ตเรียบร้อย พร้อมไปฐานที่ 4!', variant: 'ok', align: 'center' });
+        }
+      }
+
+      renderCallouts64(callouts);
+
+      const blink = (state.time % 4.3) > 4.15;
+      drawEinsteinAvatar64(state.talking, blink);
+
+      requestAnimationFrame(render);
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE CONTROLS & STEP SWITCHING
+    // =========================================================================
+    const controlsEl = document.getElementById('dynamicControls');
+    const statusChip = document.getElementById('statusChip');
+    const tabBtns = document.querySelectorAll('.step-tab');
+
+    function updateStepUI() {
+      const info = STEPS[state.step];
+      document.getElementById('stageBadge').textContent = info.badge;
+      document.getElementById('rpgSpeaker').textContent = info.speaker;
+      document.getElementById('rpgTitle').textContent = info.title;
+
+      const cEl = document.getElementById('rpgCaution');
+      cEl.textContent = info.caution;
+      cEl.classList.toggle('tip', info.tip);
+
+      tabBtns.forEach((b, i) => b.classList.toggle('active', i === state.step));
+      document.getElementById('prevBtn').disabled = state.step === 0;
+      document.getElementById('nextBtn').disabled = state.step === STEPS.length - 1;
+      controlsEl.innerHTML = '';
+
+      if (state.step === 0) {
+        const bSum = document.createElement('button');
+        bSum.className = 'ctrl-btn' + (state.globeMode === 'summer' ? ' active-amber' : '');
+        bSum.textContent = '☀️ มิ.ย. (เอียงเข้า)';
+        bSum.onclick = () => { state.globeMode = 'summer'; sfxOk(); updateStepUI(); };
+
+        const bWin = document.createElement('button');
+        bWin.className = 'ctrl-btn' + (state.globeMode === 'winter' ? ' active-sky' : '');
+        bWin.textContent = '❄️ ธ.ค. (เอียงออก)';
+        bWin.onclick = () => { state.globeMode = 'winter'; sfxOk(); updateStepUI(); };
+
+        const bWrong = document.createElement('button');
+        bWrong.className = 'ctrl-btn' + (state.globeMode === 'wrong' ? ' active-warn' : '');
+        bWrong.textContent = '❌ เผลอบิดแกน';
+        bWrong.onclick = () => { state.globeMode = 'wrong'; sfxWarn(); updateStepUI(); };
+
+        const sep = document.createElement('span');
+        sep.className = 'ctrl-sep';
+
+        const bLat23 = document.createElement('button');
+        bLat23.className = 'ctrl-btn' + (state.pinLat === 23.5 ? ' active-ok' : '');
+        bLat23.textContent = '📍 23.5°N (เส้นทรอปิกฯ)';
+        bLat23.onclick = () => { state.pinLat = 23.5; playTone(660, 0.08); updateStepUI(); };
+
+        const bLat50 = document.createElement('button');
+        bLat50.className = 'ctrl-btn' + (state.pinLat === 50 ? ' active-purple' : '');
+        bLat50.textContent = '📍 50°N (ลอนดอน)';
+        bLat50.onclick = () => { state.pinLat = 50; playTone(780, 0.08); updateStepUI(); };
+
+        controlsEl.append(bSum, bWin, bWrong, sep, bLat23, bLat50);
+
+        const m = getSolarMetrics(state.globeMode, state.pinLat);
+        if (state.globeMode === 'wrong') {
+          statusChip.textContent = '⚠️ แกนผิดทิศ! ไม่ชี้ดาวเหนือ';
+        } else {
+          const sym = Math.abs(m.altDeg - 90) < 0.5 ? '∟ 90°' : `∠ ${m.altDeg}°`;
+          statusChip.textContent = `${sym} • แผ่ ${m.areaRatio.toFixed(1)}× • เข้ม ${m.intensityPct}%`;
+        }
+      }
+      else if (state.step === 1) {
+        const bLight = document.createElement('button');
+        bLight.className = 'ctrl-btn' + (state.phoneLightOn ? ' active-amber' : '');
+        bLight.textContent = state.phoneLightOn ? '🔦 ปิดไฟฉายมือถือ' : '🔦 เปิดไฟฉายมือถือ';
+        bLight.onclick = () => { state.phoneLightOn = !state.phoneLightOn; sfxSwitch(); updateStepUI(); };
+
+        const bBlue = document.createElement('button');
+        bBlue.className = 'ctrl-btn' + (state.blueCircleDrawn ? ' active-sky' : '');
+        bBlue.textContent = state.blueCircleDrawn ? '🔵 วาดวงสีน้ำเงินแล้ว (กดวาดซ้ำ)' : '🔵 ลากวงกลมสีน้ำเงิน (ตั้งตรง 90°)';
+        bBlue.onclick = () => {
+          state.phoneLightOn = true;
+          state.blueCircleDrawn = true;
+          state.blueDrawProg = 0;
+          sfxMarker();
+          updateStepUI();
+        };
+
+        controlsEl.append(bLight, bBlue);
+        statusChip.textContent = state.blueCircleDrawn ? '🔵 ~16 ช่อง • พลังงาน 100%/ช่อง' : 'ตั้งแฟ้ม 90° แล้วลากวงสีน้ำเงิน';
+      }
+      else if (state.step === 2) {
+        const wrap = document.createElement('div');
+        wrap.className = 'slider-wrap';
+        wrap.innerHTML = `<span>📐 เอนแฟ้มกราฟ: <strong id="angTxt" style="color:#6ee7b7">${Math.round(state.boardAngle)}°</strong></span><input id="tiltSlider" type="range" min="30" max="90" value="${Math.round(state.boardAngle)}" />`;
+        const slider = wrap.querySelector('#tiltSlider');
+        slider.oninput = (e) => {
+          state.boardAngle = Number(e.target.value);
+          wrap.querySelector('#angTxt').textContent = `${Math.round(state.boardAngle)}°`;
+          const stretch = 1 / Math.sin(state.boardAngle * Math.PI / 180);
+          statusChip.textContent = `พื้นที่ ${stretch.toFixed(2)}× • ความเข้ม ${Math.round(100 / stretch)}%`;
+          playTone(340 + ((90 - state.boardAngle) / 60) * 320, 0.05, 'triangle', 0.06);
+        };
+
+        const b30 = document.createElement('button');
+        b30.className = 'ctrl-btn' + (state.boardAngle <= 35 ? ' active-amber' : '');
+        b30.textContent = '📐 เอนสุด 30°';
+        b30.onclick = () => { state.boardAngle = 30; sfxOk(); updateStepUI(); };
+
+        const bRed = document.createElement('button');
+        bRed.className = 'ctrl-btn' + (state.redOvalDrawn ? ' active-warn' : '');
+        bRed.textContent = state.redOvalDrawn ? '🔴 วาดวงรีสีแดงซ้ำ' : '🔴 ลากวงรีสีแดงทับเทียบ';
+        bRed.onclick = () => {
+          if (state.boardAngle > 55) state.boardAngle = 30;
+          state.redOvalDrawn = true;
+          state.redDrawProg = 0;
+          sfxMarker();
+          updateStepUI();
+        };
+
+        controlsEl.append(wrap, b30, bRed);
+        const st = 1 / Math.sin(state.boardAngle * Math.PI / 180);
+        statusChip.textContent = `พื้นที่ ${st.toFixed(2)}× • ความเข้ม ${Math.round(100 / st)}%`;
+      }
+      else if (state.step === 3) {
+        const bLights = document.createElement('button');
+        bLights.className = 'ctrl-btn' + (state.lightsOn ? ' active-amber' : '');
+        bLights.textContent = state.lightsOn ? '🌑 จำลองปิดไฟ' : '💡 เปิดม่าน-เปิดไฟห้องสว่าง';
+        bLights.onclick = () => { state.lightsOn = !state.lightsOn; sfxSwitch(); updateStepUI(); };
+
+        const bReveal = document.createElement('button');
+        bReveal.className = 'ctrl-btn active-ok';
+        bReveal.textContent = state.checkedCityIdx >= 4 ? '🔄 รีเซ็ตใบงาน 4 เมือง' : `✍️ ตรวจคำตอบเมืองที่ ${state.checkedCityIdx + 1}/4`;
+        bReveal.onclick = () => {
+          state.lightsOn = true;
+          state.checkedCityIdx = state.checkedCityIdx >= 4 ? 0 : state.checkedCityIdx + 1;
+          sfxOk();
+          updateStepUI();
+        };
+
+        controlsEl.append(bLights, bReveal);
+        statusChip.textContent = state.lightsOn ? `📄 ตรวจใบงานแล้ว ${state.checkedCityIdx}/4 เมือง` : 'กดเปิดไฟห้องเพื่อเริ่มครึ่งหลัง';
+      }
+      else if (state.step === 4) {
+        const bWhistle = document.createElement('button');
+        bWhistle.className = 'ctrl-btn active-amber';
+        bWhistle.textContent = '📣 เป่านกหวีดหมดเวลา';
+        bWhistle.onclick = () => { state.whistleActive = 32; sfxWhistle(); updateStepUI(); };
+
+        const bSwap = document.createElement('button');
+        bSwap.className = 'ctrl-btn' + (state.swapped ? ' active-sky' : '');
+        bSwap.textContent = state.swapped ? '🔄 สลับใบงานซ้ำ' : '🔄 สลับใบงานตามเข็มนาฬิกา';
+        bSwap.onclick = () => { state.swapped = true; state.swapProg = 0; sfxOk(); updateStepUI(); };
+
+        const bStamp = document.createElement('button');
+        bStamp.className = 'ctrl-btn' + (state.stamped ? ' active-ok' : '');
+        bStamp.textContent = state.stamped ? '✅ เฉลย & ปั๊มตราแล้ว' : '🛂 เฉลยด้วยลูกโลก + ปั๊มตรา';
+        bStamp.onclick = () => { state.swapped = true; state.stamped = true; sfxStamp(); updateStepUI(); };
+
+        controlsEl.append(bWhistle, bSwap, bStamp);
+        statusChip.textContent = state.stamped ? '🛂 จบฐานที่ 3 พร้อมไปฐาน 4!' : 'เป่านกหวีด → สลับใบงาน → เฉลย';
+      }
+    }
+
+    function goToStep(idx, fromAuto = false) {
+      if (!fromAuto) stopAutoPlay();
+      state.step = Math.max(0, Math.min(STEPS.length - 1, idx));
+
+      state.twText = STEPS[state.step].text;
+      state.twIdx = 0;
+      state.twAcc = 0;
+      state.talking = true;
+      document.getElementById('rpgText').textContent = '';
+
+      if (state.step === 0) {
+        state.globeMode = 'summer';
+        state.pinLat = 23.5;
+      } else if (state.step === 1) {
+        state.phoneLightOn = true;
+        state.blueCircleDrawn = true;
+        state.blueDrawProg = 0;
+      } else if (state.step === 2) {
+        state.boardAngle = 30;
+        state.blueCircleDrawn = true;
+        state.blueDrawProg = 1;
+        state.redOvalDrawn = true;
+        state.redDrawProg = 0;
+      } else if (state.step === 3) {
+        state.lightsOn = true;
+        state.checkedCityIdx = 1;
+      } else if (state.step === 4) {
+        state.whistleActive = 0;
+        state.swapped = false;
+        state.swapProg = 0;
+        state.stamped = false;
+      }
+
+      playTone(500 + state.step * 65, 0.07, 'triangle', 0.09);
+      updateStepUI();
+    }
+
+    tabBtns.forEach(btn => btn.addEventListener('click', () => goToStep(Number(btn.dataset.step))));
+    document.getElementById('prevBtn').addEventListener('click', () => goToStep(state.step - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => goToStep(state.step + 1));
+
+    document.getElementById('rpgTextContainer').addEventListener('click', () => {
+      if (state.talking) {
+        state.twIdx = state.twText.length;
+        document.getElementById('rpgText').textContent = state.twText;
+        state.talking = false;
+      }
+    });
+
+    const sfxBtn = document.getElementById('sfxBtn');
+    sfxBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = sfxEnabled ? '🔊 SFX: เปิด' : '🔇 SFX: ปิด';
+      if (sfxEnabled) sfxOk();
+    });
+
+    const autoBtn = document.getElementById('autoBtn');
+    const autoBadge = document.getElementById('autoBadge');
+    function stopAutoPlay() {
+      state.autoPlaying = false;
+      if (state.autoTimer) clearTimeout(state.autoTimer);
+      autoBtn.classList.remove('playing');
+      autoBtn.textContent = '▶ Auto-Play Demo';
+      autoBadge.classList.remove('show');
+    }
+
+    function runAutoPlay() {
+      const seq = [
+        { at: 0, fn: () => { state.globeMode = 'summer'; state.pinLat = 23.5; goToStep(0, true); } },
+        { at: 2400, fn: () => { state.globeMode = 'winter'; sfxOk(); updateStepUI(); } },
+        { at: 4800, fn: () => { state.pinLat = 50; playTone(780, 0.08); updateStepUI(); } },
+        { at: 7200, fn: () => { state.globeMode = 'wrong'; sfxWarn(); updateStepUI(); } },
+        { at: 9600, fn: () => { goToStep(1, true); sfxMarker(); } },
+        { at: 12800, fn: () => { goToStep(2, true); state.boardAngle = 90; state.redOvalDrawn = false; updateStepUI(); } },
+        { at: 14400, fn: () => { state.boardAngle = 30; state.redOvalDrawn = true; state.redDrawProg = 0; sfxMarker(); updateStepUI(); } },
+        { at: 17600, fn: () => { goToStep(3, true); state.lightsOn = false; state.checkedCityIdx = 0; updateStepUI(); } },
+        { at: 19000, fn: () => { state.lightsOn = true; state.checkedCityIdx = 2; sfxSwitch(); updateStepUI(); } },
+        { at: 20800, fn: () => { state.checkedCityIdx = 4; sfxOk(); updateStepUI(); } },
+        { at: 23200, fn: () => { goToStep(4, true); state.whistleActive = 32; sfxWhistle(); } },
+        { at: 25000, fn: () => { state.swapped = true; state.swapProg = 0; sfxOk(); updateStepUI(); } },
+        { at: 27000, fn: () => { state.stamped = true; sfxStamp(); updateStepUI(); } },
+        { at: 30000, fn: () => stopAutoPlay() }
+      ];
+      let i = 0;
+      function tickSeq() {
+        if (!state.autoPlaying || i >= seq.length) return;
+        const wait = i === 0 ? 0 : seq[i].at - seq[i - 1].at;
+        state.autoTimer = setTimeout(() => {
+          if (!state.autoPlaying) return;
+          seq[i].fn();
+          i++;
+          tickSeq();
+        }, wait);
+      }
+      tickSeq();
+    }
+
+    autoBtn.addEventListener('click', () => {
+      if (state.autoPlaying) stopAutoPlay();
+      else {
+        state.autoPlaying = true;
+        autoBtn.classList.add('playing');
+        autoBtn.textContent = '⏹ หยุด Auto-Play';
+        autoBadge.classList.add('show');
+        runAutoPlay();
+      }
+    });
+
+    goToStep(0);
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

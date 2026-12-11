@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ฐานที่ 2 : จุดบนดวงอาทิตย์ (SOLAR-02) — 64-bit HD Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #fef3c7;
+      --bg-mid: #fffbeb;
+      --bg-bot: #e0f2fe;
+      --ink: #16243b;
+      --ink-soft: #475569;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: #1e3354;
+      --shadow: #cbd5e1;
+      --accent: #f59e0b;
+      --accent-dark: #b45309;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sarabun', sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background: linear-gradient(155deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+      background-attachment: fixed;
+      line-height: 1.55;
+      padding: 16px 14px 44px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      background: var(--panel);
+      color: var(--ink);
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 6px 14px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--border);
+      transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+    }
+    .btn-pill:hover:not(:disabled) { background: #ffffff; transform: translateY(-1px); }
+    .btn-pill:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+    .btn-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-auto { background: #fef08a; }
+    .btn-auto.playing { background: #ef4444; color: #fff; }
+
+    .station-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      border: 2.5px solid var(--border);
+      border-radius: 11px;
+      padding: 5px 14px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 0 var(--border);
+    }
+
+    .step-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .step-tab {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      text-align: left;
+      font-family: 'Sarabun', sans-serif;
+      box-shadow: 0 3px 0 var(--shadow);
+      transition: transform 0.12s, background 0.15s;
+    }
+    .step-tab:hover { background: #fff; transform: translateY(-2px); }
+    .step-tab.active {
+      background: #16243b;
+      color: #ffffff;
+      box-shadow: 0 3px 0 var(--accent);
+    }
+    .step-tab .t-time {
+      display: block;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+    }
+    .step-tab.active .t-time { color: #fde047; }
+    .step-tab .t-name {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    .stage-card {
+      background: #0f172a;
+      border: 3.5px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 8px 0 var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: #38bdf8;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Smooth 64-bit HD Canvas (NO pixelation!) */
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Crisp HTML Overlay for ALL text (Zero pixelated Thai text!) */
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .top-left-badges {
+      position: absolute;
+      top: 2.8%;
+      left: 1.8%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-pill {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      border: 2px solid #facc15;
+      border-radius: 9px;
+      padding: 4px 11px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.7rem, 1.35vw, 0.88rem);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+    }
+
+    .auto-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #10b981;
+      color: #052e16;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 4px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 800;
+      font-size: clamp(0.68rem, 1.2vw, 0.82rem);
+    }
+    .auto-pill.show { display: inline-flex; }
+    .auto-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #052e16;
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.6; }
+    }
+
+    .pip-header {
+      position: absolute;
+      left: 64.0%;
+      top: 4.8%;
+      width: 33.4%;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fde047;
+      border-bottom: 2px solid #facc15;
+      border-radius: 12px 12px 0 0;
+      text-align: center;
+      padding: 4px 8px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.66rem, 1.2vw, 0.86rem);
+    }
+
+    .callout-tag {
+      position: absolute;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.68rem, 1.28vw, 0.88rem);
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.3);
+      border: 2px solid #0f172a;
+      transform: translate(0, -50%);
+    }
+    .callout-tag.align-center { transform: translate(-50%, -50%); }
+    .callout-tag.dark { background: rgba(15, 23, 42, 0.9); color: #ffffff; border-color: #facc15; }
+    .callout-tag.highlight { background: #fde047; color: #0f172a; border-color: #0f172a; }
+    .callout-tag.ok { background: #10b981; color: #ffffff; border-color: #064e3b; }
+    .callout-tag.warn { background: #ef4444; color: #ffffff; border-color: #7f1d1d; }
+    .callout-tag.orange { background: #f97316; color: #ffffff; border-color: #7c2d12; }
+    .callout-tag.sky { background: #0284c7; color: #ffffff; border-color: #0c4a6e; }
+
+    .controls-bar {
+      background: #1e293b;
+      border-top: 3px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #f8fafc;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #0f172a;
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-family: 'Sarabun', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #020617;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .ctrl-btn:hover { background: #fef08a; }
+    .ctrl-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #020617; }
+    .ctrl-btn.active-ok { background: #10b981; color: #fff; }
+    .ctrl-btn.active-warn { background: #ef4444; color: #fff; }
+
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #334155;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid #64748b;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .slider-wrap input[type="range"] {
+      width: 135px;
+      accent-color: #facc15;
+      cursor: pointer;
+    }
+
+    .status-chip {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fde047;
+      border: 1.5px solid #64748b;
+    }
+
+    .rpg-box {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 6px 0 var(--shadow);
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .avatar-box {
+      width: 92px;
+      height: 92px;
+      border-radius: 14px;
+      border: 2.5px solid var(--border);
+      background: linear-gradient(180deg, #fde68a 0%, #fef9c3 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .avatar-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .rpg-content { cursor: pointer; }
+    .rpg-content .rpg-speaker {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin-bottom: 4px;
+    }
+    .rpg-content h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.15rem;
+      margin-bottom: 4px;
+    }
+    .rpg-content p {
+      font-size: 0.96rem;
+      color: var(--ink-soft);
+      min-height: 2.9rem;
+    }
+
+    .caution-tag {
+      display: inline-block;
+      margin-top: 8px;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #b91c1c;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+
+    .step-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .info-card {
+      background: var(--panel);
+      border: 2.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 0 var(--shadow);
+    }
+    .info-card h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+    .info-card ul {
+      padding-left: 18px;
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+    }
+    .info-card li { margin-bottom: 4px; }
+
+    .bottom-links {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 780px) {
+      .step-tabs { grid-template-columns: repeat(2, 1fr); }
+      .rpg-box { grid-template-columns: 1fr; }
+      .avatar-box { width: 72px; height: 72px; }
+      .step-nav { flex-direction: row; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <div class="nav-left">
+        <a href="index.html" class="btn-pill">← เมนูหลัก</a>
+        <div class="station-badge">☀️ ฐานที่ 2 • SOLAR-02 : จุดบนดวงอาทิตย์ (64-bit HD)</div>
+      </div>
+      <div class="nav-left">
+        <button id="autoBtn" class="btn-pill btn-auto" type="button">▶ Auto-Play Demo</button>
+        <button id="sfxBtn" class="btn-pill" type="button">🔊 SFX: เปิด</button>
+      </div>
+    </div>
+
+    <div class="step-tabs" id="stepTabs">
+      <button class="step-tab active" data-step="0" type="button">
+        <span class="t-time">00–05 น.</span>
+        <span class="t-name">1. ตรวจความปลอดภัย</span>
+      </button>
+      <button class="step-tab" data-step="1" type="button">
+        <span class="t-time">05–13 น.</span>
+        <span class="t-name">2. ตาดู มือไขว้หลัง</span>
+      </button>
+      <button class="step-tab" data-step="2" type="button">
+        <span class="t-time">13–20 น.</span>
+        <span class="t-name">3. ถ่ายภาพผ่านเลนส์</span>
+      </button>
+      <button class="step-tab" data-step="3" type="button">
+        <span class="t-time">20–27 น.</span>
+        <span class="t-name">4. เทียบขนาดใต้เต็นท์</span>
+      </button>
+      <button class="step-tab" data-step="4" type="button">
+        <span class="t-time">27–30 น.</span>
+        <span class="t-name">5. ปิดฐาน & รีเซ็ต</span>
+      </button>
+    </div>
+
+    <section class="stage-card">
+      <div class="canvas-wrap">
+        <!-- อัปเกรดเป็น 1280x720 (64-bit Smooth HD) -->
+        <canvas id="sceneCanvas" width="1280" height="720"></canvas>
+        <!-- ข้อความทั้งหมดเป็น HTML Overlay คมชัด 100% ไม่เป็นพิกเซล -->
+        <div class="overlay-layer">
+          <div class="top-left-badges">
+            <span class="stage-pill" id="stageBadge">ขั้นที่ 1/5 • 00–05 น.</span>
+            <span class="auto-pill" id="autoBadge"><span class="auto-dot"></span> AUTO</span>
+          </div>
+          <div class="pip-header" id="pipHeader">ภาพที่ปลอดภัยผ่านแผ่นกรอง</div>
+          <div id="calloutLayer"></div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <div class="ctrl-group" id="dynamicControls"></div>
+        <div class="status-chip" id="statusChip">พร้อมสาธิต</div>
+      </div>
+    </section>
+
+    <section class="rpg-box">
+      <div class="avatar-box">
+        <canvas id="einsteinMini" width="128" height="128"></canvas>
+      </div>
+      <div class="rpg-content" id="rpgTextContainer" title="คลิกเพื่อแสดงข้อความเต็มทันที">
+        <div class="rpg-speaker" id="rpgSpeaker"></div>
+        <h2 id="rpgTitle"></h2>
+        <p id="rpgText"></p>
+        <div class="caution-tag" id="rpgCaution"></div>
+      </div>
+      <div class="step-nav">
+        <button id="prevBtn" class="btn-pill" type="button">◀ ก่อนหน้า</button>
+        <button id="nextBtn" class="btn-pill" type="button">ถัดไป ▶</button>
+      </div>
+    </section>
+
+    <section class="info-grid">
+      <div class="info-card">
+        <h3>🧰 อุปกรณ์หน้างานจริง (SOLAR-02)</h3>
+        <ul>
+          <li>กล้องโทรทรรศน์ดอปโซเนียนสีขาว 10 นิ้ว (<strong>ถอดกล้องเล็งออก 100%</strong>)</li>
+          <li>แผ่นกรองแสงอาทิตย์สีเงิน + เทปเหลืองพันยึดขอบให้แน่น</li>
+          <li>กรวยจราจรสีส้ม + เชือกกั้นแนวกันชนรอบกล้อง</li>
+          <li>สมาร์ทโฟน + ตัวหนีบเลนส์ตา + โต๊ะพับ</li>
+          <li>เต็นท์ร่มเงา + โต๊ะ/เก้าอี้ + ใบงานวาดจานดวงอาทิตย์</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3>🛡️ กฎเหล็กความปลอดภัย (ห้ามละเลย)</h3>
+        <ul>
+          <li><strong>ห้ามมองดวงอาทิตย์ด้วยตาเปล่า</strong> หรือส่องกล้องที่ไม่มีแผ่นกรอง</li>
+          <li>ตรวจความแน่นของเทปเหลืองและรอยรั่วแผ่นกรอง<strong>ก่อนทุกรอบ</strong></li>
+          <li>ให้นักเรียนเข้าส่องทีละคนด้วยท่า <strong>“ตาดู มือไขว้หลัง”</strong> เสมอ</li>
+          <li>นักเรียนที่รอคิวให้นั่งวาดใบงานในเต็นท์ร่มเงา ลดการตากแดดจัด</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="bottom-links">
+      <div class="nav-left">
+        <a href="station1.html" class="btn-pill">← ฐานที่ 1 : หลุมอุกกาบาต</a>
+        <a href="index.html" class="btn-pill">🏠 เมนูหลัก</a>
+      </div>
+      <a href="station3.html" class="btn-pill" style="background:#fef08a;">ฐานที่ 3 : การเกิดฤดูกาล →</a>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API — เสียงประกอบ SFX
+    // ==========================================
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playTone(freq, dur = 0.08, type = 'triangle', vol = 0.11, slideTo = null) {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    function sfxOk() {
+      playTone(587.33, 0.08, 'triangle', 0.11);
+      setTimeout(() => playTone(880, 0.13, 'triangle', 0.11), 70);
+    }
+    function sfxWarn() {
+      playTone(185, 0.14, 'sawtooth', 0.11, 130);
+      setTimeout(() => playTone(150, 0.16, 'sawtooth', 0.1, 110), 130);
+    }
+    function sfxShutter() {
+      if (!sfxEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.07);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.32;
+      noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      noise.start();
+      playTone(950, 0.04, 'square', 0.06, 400);
+    }
+    function sfxStamp() {
+      playTone(210, 0.07, 'sine', 0.2, 85);
+      setTimeout(() => playTone(660, 0.12, 'triangle', 0.11, 990), 80);
+    }
+
+    // ==========================================
+    // 2. ข้อมูลและสถานะ
+    // ==========================================
+    const stepsData = [
+      {
+        badge: 'ขั้นที่ 1/5 • 00–05 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 00–05 นาที (เปิดฐาน & ตรวจความปลอดภัย)',
+        title: 'กติกาเหล็กก่อนเริ่ม: เช็กแผ่นกรองแสง + เทปเหลือง และถอดกล้องเล็งออก',
+        text: 'ก่อนรับนักเรียนเข้าพื้นที่ ให้ครูตรวจขอบแผ่นกรองแสงสีเงินว่าแปะเทปเหลืองยึดแน่นไม่มีรอยฉีกขาด ถอดกล้องเล็ง (Finder Scope) ออกจากลำกล้องทุกครั้ง และกั้นกรวยส้มล้อมรอบกล้องไว้ครับ',
+        caution: '⚠️ ห้ามใช้กล้องที่ยังมีกล้องเล็งติดอยู่ เพราะเด็กอาจเผลอก้มส่องกล้องเล็งจนอันตรายต่อดวงตา!'
+      },
+      {
+        badge: 'ขั้นที่ 2/5 • 05–13 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 05–13 นาที (ส่องกล้องปลอดภัย)',
+        title: 'เข้าส่องทีละคนด้วยคำสั่งสั้นๆ: “ตาดู มือไขว้หลัง”',
+        text: 'เรียกนักเรียนเสื้อ ส.ส. เข้าแนวกรวยทีละ 1 คน สั่งให้เอามือไขว้หลังไว้เสมอเพื่อกันเผลอจับลำกล้อง ลองกดสลับปุ่มด้านบนเพื่อเทียบภาพในเลนส์ตาระหว่าง “มือไขว้หลัง” กับ “เผลอจับกล้อง” ได้เลยครับ',
+        caution: '✅ คำช่วยจำหน้างาน: “ตาดู มือไขว้หลัง” — ลดปัญหาภาพดวงอาทิตย์หลุดเฟรมได้เกือบ 100%'
+      },
+      {
+        badge: 'ขั้นที่ 3/5 • 13–20 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 13–20 นาที (ถ่ายภาพผ่านเลนส์ตา)',
+        title: 'หนีบสมาร์ทโฟนเข้าเลนส์ตา ปรับโฟกัส และกดถ่ายภาพให้ทั้งกลุ่ม',
+        text: 'ใช้ตัวหนีบมือถือยึดกับเลนส์ตา เลื่อนสไลเดอร์ปรับโฟกัสจนเห็นจุดมืดบนดวงอาทิตย์ (Sunspots) คมชัด แล้วกดปุ่มถ่ายภาพเพื่อส่งรูปให้ตัวแทนกลุ่มนำไปวาดบันทึกในที่ร่มครับ',
+        caution: '💡 ถ่าย 1 ภาพชัดๆ ต่อกลุ่ม แล้วส่งต่อให้ทุกคนดูในเต็นท์ ช่วยประหยัดเวลาและไม่ต้องตากแดดนาน'
+      },
+      {
+        badge: 'ขั้นที่ 4/5 • 20–27 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 20–27 นาที (บันทึกผล & เทียบขนาดใต้เต็นท์)',
+        title: 'นั่งวาดจุดบนดวงอาทิตย์ใต้เต็นท์ร่มเงา พร้อมเทียบขนาดกับโลก',
+        text: 'ให้นักเรียนที่รอคิวนั่งวาดตำแหน่งจุดมืดลงใบงานเทียบกับภาพถ่ายในมือถือ ลองกดปุ่ม “ซ้อนขนาดโลก” ด้านบนเพื่อชี้ให้นักเรียนเห็นว่าดวงอาทิตย์ใหญ่กว่าโลก ~109 เท่า และกลุ่มจุดมืดเพียงจุดเดียวอาจใหญ่กว่าโลกทั้งใบ!',
+        caution: '🌡️ จุดบนดวงอาทิตย์ดูมืดเพราะอุณหภูมิต่ำกว่าผิวรอบข้าง (~3,800°C เทียบ ~5,500°C) ไม่ใช่หลุมดำ'
+      },
+      {
+        badge: 'ขั้นที่ 5/5 • 27–30 น.',
+        speaker: 'ดร.ไอน์สไตน์ • ช่วง 27–30 นาที (ปิดฐาน & รีเซ็ตรับกลุ่มถัดไป)',
+        title: 'ปรับกล้องตามการหมุนของโลก + ตรวจเทปซ้ำ + ปั๊มตราพาสปอร์ต',
+        text: 'เนื่องจากโลกหมุนรอบตัวเอง ภาพดวงอาทิตย์จะค่อยๆ เคลื่อนหลุดขอบเลนส์ในทุก 2–3 นาที ครูต้องขยับกล้องดอปโซเนียนตามให้กลับมาอยู่กลางภาพ และตรวจความแน่นของเทปเหลืองอีกครั้งก่อนรับกลุ่มใหม่ครับ',
+        caution: '🔄 เช็กก่อนปล่อยกลุ่ม: ปั๊มตราพาสปอร์ตครบ + จัดดวงอาทิตย์กลับกลางเลนส์ + เทปแผ่นกรองยังแน่นดี'
+      }
+    ];
+
+    const state = {
+      step: 0,
+      tick: 0,
+      time: 0,
+      tapeChecked: false,
+      finderRemovedChecked: false,
+      postureGood: true,
+      shakeTimer: 0,
+      focusVal: 35,
+      photoTaken: false,
+      flashAlpha: 0,
+      showEarthScale: false,
+      recentered: false,
+      sunDriftX: 72,
+      sunDriftY: -48,
+      autoPlaying: false,
+      autoTimer: null,
+      twText: '',
+      twIdx: 0,
+      twAcc: 0,
+      talking: false
+    };
+
+    // ==========================================
+    // 3. 64-bit Einstein Portrait (128x128)
+    // ==========================================
+    const eCanvas = document.getElementById('einsteinMini');
+    const eCtx = eCanvas.getContext('2d');
+
+    function drawEinsteinAvatar64(talking, blink) {
+      eCtx.clearRect(0, 0, 128, 128);
+      const bg = eCtx.createRadialGradient(64, 52, 10, 64, 64, 72);
+      bg.addColorStop(0, '#fffbeb');
+      bg.addColorStop(1, '#fde68a');
+      eCtx.fillStyle = bg;
+      eCtx.fillRect(0, 0, 128, 128);
+
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.arc(64, 48, 42, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#f1f5f9';
+      eCtx.beginPath(); eCtx.arc(36, 46, 22, 0, Math.PI * 2); eCtx.arc(92, 46, 22, 0, Math.PI * 2); eCtx.arc(64, 30, 26, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath(); eCtx.arc(42, 36, 15, 0, Math.PI * 2); eCtx.arc(86, 36, 15, 0, Math.PI * 2); eCtx.arc(64, 24, 18, 0, Math.PI * 2); eCtx.fill();
+
+      const jg = eCtx.createLinearGradient(0, 82, 0, 128);
+      jg.addColorStop(0, '#855833'); jg.addColorStop(1, '#5c381a');
+      eCtx.fillStyle = jg;
+      eCtx.beginPath(); eCtx.roundRect(16, 84, 96, 46, 20); eCtx.fill();
+      eCtx.fillStyle = '#d6c0a1';
+      eCtx.beginPath(); eCtx.moveTo(42, 84); eCtx.lineTo(86, 84); eCtx.lineTo(80, 128); eCtx.lineTo(48, 128); eCtx.closePath(); eCtx.fill();
+      eCtx.fillStyle = '#fffbeb';
+      eCtx.beginPath(); eCtx.moveTo(46, 84); eCtx.lineTo(64, 106); eCtx.lineTo(82, 84); eCtx.closePath(); eCtx.fill();
+
+      eCtx.fillStyle = '#e5a87c';
+      eCtx.fillRect(54, 74, 20, 16);
+      const fg = eCtx.createRadialGradient(58, 48, 8, 64, 56, 34);
+      fg.addColorStop(0, '#ffedd5'); fg.addColorStop(0.75, '#f6c397'); fg.addColorStop(1, '#dc9b6c');
+      eCtx.fillStyle = fg;
+      eCtx.beginPath(); eCtx.roundRect(38, 32, 52, 52, 22); eCtx.fill();
+
+      eCtx.fillStyle = '#f8fafc';
+      eCtx.beginPath(); eCtx.roundRect(44, 46, 14, 4, 2); eCtx.roundRect(70, 46, 14, 4, 2); eCtx.fill();
+
+      if (blink) {
+        eCtx.strokeStyle = '#1e293b'; eCtx.lineWidth = 3;
+        eCtx.beginPath(); eCtx.moveTo(46, 55); eCtx.lineTo(56, 55); eCtx.moveTo(72, 55); eCtx.lineTo(82, 55); eCtx.stroke();
+      } else {
+        eCtx.fillStyle = '#1e293b';
+        eCtx.beginPath(); eCtx.arc(51, 55, 4.2, 0, Math.PI * 2); eCtx.arc(77, 55, 4.2, 0, Math.PI * 2); eCtx.fill();
+        eCtx.fillStyle = '#ffffff';
+        eCtx.beginPath(); eCtx.arc(49.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.arc(75.5, 53.5, 1.6, 0, Math.PI * 2); eCtx.fill();
+      }
+
+      eCtx.fillStyle = '#d99566';
+      eCtx.beginPath(); eCtx.arc(64, 62, 4.5, 0, Math.PI * 2); eCtx.fill();
+
+      if (talking && Math.floor(state.time * 10) % 2 === 0) {
+        eCtx.fillStyle = '#7f1d1d';
+        eCtx.beginPath(); eCtx.ellipse(64, 75, 7, 4.5, 0, 0, Math.PI * 2); eCtx.fill();
+      } else {
+        eCtx.strokeStyle = '#9a3412'; eCtx.lineWidth = 2.5;
+        eCtx.beginPath(); eCtx.arc(64, 72, 7, 0.15 * Math.PI, 0.85 * Math.PI); eCtx.stroke();
+      }
+
+      eCtx.fillStyle = '#cbd5e1';
+      eCtx.beginPath(); eCtx.roundRect(42, 66, 44, 11, 5); eCtx.fill();
+      eCtx.fillStyle = '#ffffff';
+      eCtx.beginPath(); eCtx.roundRect(41, 64, 46, 10, 5); eCtx.fill();
+    }
+
+    // ==========================================
+    // 4. 64-bit HD Canvas Engine (1280 x 720)
+    // ==========================================
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const calloutLayer = document.getElementById('calloutLayer');
+    const pipHeader = document.getElementById('pipHeader');
+
+    const SUN_X = 708, SUN_Y = 86; // Aligned precisely with telescope optical axis!
+
+    // Solar granulation texture
+    const sunGrain = [];
+    for (let i = 0; i < 200; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.sqrt(Math.random()) * 0.93;
+      sunGrain.push({
+        dx: Math.cos(a) * d,
+        dy: Math.sin(a) * d,
+        r: 2.2 + Math.random() * 4.5,
+        c: Math.random() > 0.5 ? 'rgba(255,255,255,0.2)' : 'rgba(217,119,6,0.14)'
+      });
+    }
+
+    function drawBackground64(t) {
+      // Atmospheric sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, 430);
+      sky.addColorStop(0, '#0284c7');
+      sky.addColorStop(0.42, '#38bdf8');
+      sky.addColorStop(0.84, '#bae6fd');
+      sky.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1280, 432);
+
+      // Glowing 64-bit Sun + subtle rays at (SUN_X, SUN_Y)
+      const pulse = Math.sin(t * 0.04) * 6;
+      const sg = ctx.createRadialGradient(SUN_X, SUN_Y, 10, SUN_X, SUN_Y, 92 + pulse);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.32, '#fef08a');
+      sg.addColorStop(0.65, 'rgba(250, 204, 21, 0.38)');
+      sg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(SUN_X, SUN_Y, 94 + pulse, 0, Math.PI * 2); ctx.fill();
+
+      // Subtle sunlight beam toward telescope mouth
+      const beamG = ctx.createLinearGradient(SUN_X, SUN_Y, 448, 526);
+      beamG.addColorStop(0, 'rgba(254, 249, 195, 0.22)');
+      beamG.addColorStop(1, 'rgba(254, 249, 195, 0.02)');
+      ctx.strokeStyle = beamG;
+      ctx.lineWidth = 42;
+      ctx.beginPath(); ctx.moveTo(SUN_X, SUN_Y); ctx.lineTo(548, 376); ctx.stroke();
+
+      // Smooth volumetric clouds
+      const drawCloud = (cx, cy, s) => {
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 8 * s, 26 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 30 * s, cy + 4 * s, 32 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 62 * s, cy + 10 * s, 24 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 25 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 30 * s, cy - 6 * s, 31 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 60 * s, cy + 2 * s, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(((t * 0.32) % 1440) - 120, 74, 1.0);
+      drawCloud(((t * 0.2 + 560) % 1440) - 120, 114, 0.8);
+
+      // Thai Public High School Building (64-bit architectural shading)
+      const bdgGrad = ctx.createLinearGradient(0, 190, 0, 420);
+      bdgGrad.addColorStop(0, '#f4ebe1');
+      bdgGrad.addColorStop(1, '#d9c6b2');
+      ctx.fillStyle = bdgGrad;
+      ctx.fillRect(0, 190, 704, 230);
+
+      // Terracotta roof tiles + overhang shadow
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(0, 170, 714, 20);
+      ctx.fillStyle = '#c2410c';
+      for (let x = 0; x < 712; x += 22) ctx.fillRect(x, 170, 11, 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+      ctx.fillRect(0, 190, 704, 10);
+
+      // 2nd floor balcony rail
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, 294, 704, 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 308, 704, 5);
+
+      // Glossy windows
+      for (let i = 0; i < 6; i++) {
+        const wx = 34 + i * 108;
+        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(wx, 218, 68, 56, 4); ctx.fill();
+        const wg = ctx.createLinearGradient(wx, 222, wx, 270);
+        wg.addColorStop(0, '#38bdf8'); wg.addColorStop(1, '#93c5fd');
+        ctx.fillStyle = wg; ctx.fillRect(wx + 6, 224, 56, 44);
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.beginPath(); ctx.moveTo(wx + 10, 224); ctx.lineTo(wx + 32, 224); ctx.lineTo(wx + 16, 268); ctx.lineTo(wx + 6, 268); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(wx + 32, 224, 4, 44);
+
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(wx, 332, 68, 68);
+        ctx.fillStyle = '#475569'; ctx.fillRect(wx + 6, 338, 56, 56);
+      }
+
+      // Lush 64-bit layered trees
+      const drawTree = (tx, ty, r) => {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(tx - 12, ty + r * 0.4, 24, 96);
+        ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.arc(tx, ty + 12, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(tx - 12, ty, r * 0.9, 0, Math.PI * 2); ctx.arc(tx + 20, ty + 4, r * 0.82, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(tx - 16, ty - 12, r * 0.65, 0, Math.PI * 2); ctx.arc(tx + 12, ty - 8, r * 0.55, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(tx - 20, ty - 22, r * 0.36, 0, Math.PI * 2); ctx.fill();
+      };
+      drawTree(748, 272, 64);
+      drawTree(840, 292, 52);
+
+      // 3D Red-and-White School Curb
+      for (let x = 0; x < 1280; x += 64) {
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x, 412, 32, 15);
+        ctx.fillStyle = '#b91c1c'; ctx.fillRect(x, 424, 32, 6);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 32, 412, 32, 15);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x + 32, 424, 32, 6);
+      }
+
+      // Sunlit concrete courtyard with perspective lines
+      const grd = ctx.createLinearGradient(0, 430, 0, 720);
+      grd.addColorStop(0, '#e2e8f0');
+      grd.addColorStop(0.5, '#cbd5e1');
+      grd.addColorStop(1, '#b6c2d1');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 430, 1280, 290);
+
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.32)';
+      ctx.lineWidth = 2;
+      for (let i = -2; i <= 7; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 190 + 80, 430); ctx.lineTo(i * 260 - 60, 720); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(0, 556); ctx.lineTo(1280, 556); ctx.stroke();
+    }
+
+    function drawShadeTent64(highlight) {
+      const tx = 796, ty = 196;
+      // Soft ground shade
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath(); ctx.ellipse(tx + 228, 520, 246, 46, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Metal legs with highlights
+      [tx + 16, tx + 432].forEach(lx => {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(lx, ty + 96, 12, 292);
+        ctx.fillStyle = '#475569'; ctx.fillRect(lx + 2, ty + 96, 4, 292);
+      });
+
+      // Canopy trusses
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(tx + 22, ty + 108); ctx.lineTo(tx + 228, ty + 84); ctx.lineTo(tx + 438, ty + 108); ctx.stroke();
+
+      // White fabric canopy with soft sunlit planes
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(tx, ty + 88); ctx.lineTo(tx + 228, ty); ctx.lineTo(tx + 456, ty + 88); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(tx + 8, ty + 84); ctx.lineTo(tx + 228, ty + 4); ctx.lineTo(tx + 228, ty + 84); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(tx, ty + 88, 456, 24);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(tx, ty + 108, 456, 6);
+
+      // Wooden desks inside tent
+      ctx.fillStyle = '#78350f'; ctx.fillRect(tx + 52, 436, 348, 56);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(tx + 60, 424, 332, 32);
+
+      // Sun worksheets on desks
+      [tx + 88, tx + 192, tx + 296].forEach(wx => {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(wx, 430, 64, 22);
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(wx + 32, 441, 8, 0, Math.PI * 2); ctx.stroke();
+      });
+
+      // 3 waiting students in white school uniforms
+      [tx + 96, tx + 200, tx + 304].forEach(sx => {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(sx + 24, 360, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.arc(sx + 24, 368, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(sx, 384, 48, 44, 8); ctx.fill();
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx + 10, 396, 10, 5);
+        if (highlight && Math.floor(state.tick / 14) % 2 === 0) {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.moveTo(sx + 24, 326); ctx.lineTo(sx + 14, 310); ctx.lineTo(sx + 34, 310); ctx.closePath(); ctx.fill();
+        }
+      });
+    }
+
+    function drawDobsonian64(bx, by, sx = 0, sy = 0, showPhone = false) {
+      const x = bx + sx;
+      const y = by + sy;
+      const pivotX = x + 72;
+      const pivotY = y + 64;
+
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath(); ctx.ellipse(pivotX, y + 156, 104, 24, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Dobsonian base
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(pivotX, y + 148, 76, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.ellipse(pivotX, y + 138, 72, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Rocker box side board
+      const rbG = ctx.createLinearGradient(x + 20, y + 36, x + 124, y + 136);
+      rbG.addColorStop(0, '#ffffff'); rbG.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = rbG;
+      ctx.beginPath(); ctx.roundRect(x + 20, y + 36, 104, 100, [28, 28, 4, 4]); ctx.fill();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(x + 56, y + 80, 32, 12, 6); ctx.fill();
+
+      // Optical Tube aimed directly at (SUN_X, SUN_Y)!
+      const aimAngle = Math.atan2(SUN_Y - pivotY, SUN_X - pivotX);
+      ctx.save();
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(aimAngle);
+
+      const tubeG = ctx.createLinearGradient(0, -36, 0, 36);
+      tubeG.addColorStop(0, '#cbd5e1');
+      tubeG.addColorStop(0.28, '#ffffff');
+      tubeG.addColorStop(0.7, '#e2e8f0');
+      tubeG.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = tubeG;
+      ctx.beginPath(); ctx.roundRect(-48, -36, 216, 72, 8); ctx.fill();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 3.5; ctx.stroke();
+
+      // Rear mirror cap
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-52, -38, 16, 76);
+
+      // Front Aperture: Yellow tape + gleaming silver solar filter!
+      ctx.fillStyle = '#eab308'; ctx.fillRect(148, -40, 24, 80);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(152, -36, 8, 72);
+
+      const filG = ctx.createLinearGradient(168, -36, 184, 36);
+      filG.addColorStop(0, '#cbd5e1');
+      filG.addColorStop(0.35, '#ffffff');
+      filG.addColorStop(0.68, '#94a3b8');
+      filG.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = filG;
+      ctx.beginPath(); ctx.ellipse(172, 0, 10, 36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 3.5; ctx.stroke();
+
+      // Side Eyepiece Focuser (NO finder scope!)
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(108, 32, 32, 24);
+      ctx.fillStyle = '#475569'; ctx.fillRect(114, 52, 20, 28);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(110, 76, 28, 12);
+
+      // Burgundy Smartphone clamped to eyepiece (Step 3)
+      if (showPhone) {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(104, 84, 40, 12);
+        ctx.fillStyle = '#881337'; ctx.beginPath(); ctx.roundRect(96, 92, 56, 32, 6); ctx.fill();
+        ctx.fillStyle = '#020617'; ctx.fillRect(102, 96, 44, 24);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(124, 108, 8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // Altitude bearing hub
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(pivotX, pivotY, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(pivotX, pivotY, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(pivotX - 4, pivotY - 4, 5, 0, Math.PI * 2); ctx.fill();
+
+      // Compute exact world coordinates of the eyepiece tip so the student aligns perfectly!
+      const localEx = 124, localEy = 86;
+      const eyeWorldX = pivotX + localEx * Math.cos(aimAngle) - localEy * Math.sin(aimAngle);
+      const eyeWorldY = pivotY + localEx * Math.sin(aimAngle) + localEy * Math.cos(aimAngle);
+      return { eyeWorldX, eyeWorldY, filterX: pivotX + 160 * Math.cos(aimAngle), filterY: pivotY + 160 * Math.sin(aimAngle) };
+    }
+
+    function drawCones64(y) {
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(212, y + 28); ctx.quadraticCurveTo(412, y + 52, 612, y + 28); ctx.stroke();
+
+      [192, 592].forEach(cx => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath(); ctx.ellipse(cx + 24, y + 76, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.roundRect(cx - 8, y + 64, 64, 12, 3); ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(cx + 4, y + 64); ctx.lineTo(cx + 18, y); ctx.lineTo(cx + 30, y); ctx.lineTo(cx + 44, y + 64); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(cx + 10, y + 40); ctx.lineTo(cx + 15, y + 20); ctx.lineTo(cx + 33, y + 20); ctx.lineTo(cx + 38, y + 40); ctx.closePath(); ctx.fill();
+      });
+    }
+
+    function drawEinstein64(x, y) {
+      ctx.fillStyle = 'rgba(15,23,42,0.22)';
+      ctx.beginPath(); ctx.ellipse(x + 40, y + 204, 40, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#451a03'; ctx.fillRect(x + 16, y + 132, 20, 60); ctx.fillRect(x + 44, y + 132, 20, 60);
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(x + 12, y + 188, 26, 12, 4); ctx.roundRect(x + 42, y + 188, 26, 12, 4); ctx.fill();
+      const jg = ctx.createLinearGradient(x, y + 64, x, y + 140);
+      jg.addColorStop(0, '#855833'); jg.addColorStop(1, '#5c381a');
+      ctx.fillStyle = jg; ctx.beginPath(); ctx.roundRect(x + 4, y + 64, 72, 76, 12); ctx.fill();
+      ctx.fillStyle = '#d6c0a1'; ctx.fillRect(x + 24, y + 68, 32, 68);
+      ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.moveTo(x + 28, y + 68); ctx.lineTo(x + 40, y + 88); ctx.lineTo(x + 52, y + 68); ctx.fill();
+
+      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(x + 40, y + 32, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + 20, y + 28, 16, 0, Math.PI * 2); ctx.arc(x + 60, y + 28, 16, 0, Math.PI * 2); ctx.arc(x + 40, y + 16, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.roundRect(x + 20, y + 20, 40, 44, 14); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(x + 31, y + 37, 3, 0, Math.PI * 2); ctx.arc(x + 49, y + 37, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x + 24, y + 44, 32, 10, 5); ctx.fill();
+    }
+
+    function drawStudentAtEyepiece64(x, y, handsBehind) {
+      ctx.fillStyle = 'rgba(15,23,42,0.22)';
+      ctx.beginPath(); ctx.ellipse(x + 36, y + 198, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
+      // Legs + socks + shoes
+      ctx.fillStyle = '#f6c397'; ctx.fillRect(x + 18, y + 132, 16, 36); ctx.fillRect(x + 42, y + 132, 16, 36);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 18, y + 164, 16, 18); ctx.fillRect(x + 42, y + 164, 16, 18);
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(x + 14, y + 180, 22, 12, 4); ctx.roundRect(x + 40, y + 180, 22, 12, 4); ctx.fill();
+      // Navy pleated skirt
+      ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.roundRect(x + 10, y + 100, 56, 40, 6); ctx.fill();
+      // Crisp white Thai school blouse
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x + 10, y + 52, 56, 52, 10); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Head leaning slightly left toward eyepiece
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(x + 34, y + 28, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.arc(x + 24, y + 32, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(x + 17, y + 30, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      if (handsBehind) {
+        // Safe posture: hands clasped behind back
+        ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.roundRect(x + 54, y + 64, 16, 36, 6); ctx.fill();
+        ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.arc(x + 64, y + 102, 9, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Unsafe posture: reaching hand onto tube
+        ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.roundRect(x - 32, y + 56, 48, 16, 6); ctx.fill();
+        ctx.fillStyle = '#f6c397'; ctx.beginPath(); ctx.arc(x - 34, y + 64, 9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawEyepiecePiP64(opts) {
+      const { offsetX = 0, offsetY = 0, blurLevel = 0, showEarth = false, borderColor = '#facc15', isPhone = false } = opts;
+      const bx = 816, by = 32, bw = 432, bh = 428;
+
+      // Shadow + panel
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+      ctx.beginPath(); ctx.roundRect(bx + 8, by + 8, bw, bh, 20); ctx.fill();
+      ctx.fillStyle = '#020617';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill();
+      ctx.strokeStyle = borderColor; ctx.lineWidth = 6; ctx.stroke();
+
+      // Viewport clip
+      ctx.save();
+      ctx.beginPath();
+      if (isPhone) {
+        ctx.roundRect(bx + 22, by + 62, bw - 44, bh - 110, 14);
+      } else {
+        ctx.arc(bx + bw / 2, by + 244, 164, 0, Math.PI * 2);
+      }
+      ctx.clip();
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(bx, by + 50, bw, bh - 50);
+
+      const cx = bx + bw / 2 + offsetX;
+      const cy = by + 244 + offsetY;
+      const rad = showEarth ? 144 : 124;
+
+      // Smooth optical blur halo when out of focus
+      if (blurLevel > 0.12) {
+        ctx.fillStyle = `rgba(253, 224, 71, ${0.2 * blurLevel})`;
+        ctx.beginPath(); ctx.arc(cx, cy, rad + blurLevel * 36, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.38 * blurLevel})`;
+        ctx.beginPath(); ctx.arc(cx, cy, rad + blurLevel * 18, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 64-bit Sun Disk with smooth limb darkening
+      const sunGrad = ctx.createRadialGradient(cx - 20, cy - 20, 16, cx, cy, rad);
+      sunGrad.addColorStop(0, '#fffdf0');
+      sunGrad.addColorStop(0.65, '#fef08a');
+      sunGrad.addColorStop(0.9, '#facc15');
+      sunGrad.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+
+      // Photosphere granulation
+      if (blurLevel < 0.5) {
+        sunGrain.forEach(gr => {
+          ctx.fillStyle = gr.c;
+          ctx.beginPath(); ctx.arc(cx + gr.dx * rad, cy + gr.dy * rad, gr.r, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Sunspot Groups (Penumbra + Umbra)
+      const spotAlpha = Math.max(0.15, 1 - blurLevel * 0.85);
+      const spots = [
+        { dx: -36, dy: -24, r: 14 },
+        { dx: -14, dy: -16, r: 7 },
+        { dx: 32, dy: 20, r: 18 },
+        { dx: 56, dy: 28, r: 8 }
+      ];
+      spots.forEach(sp => {
+        ctx.fillStyle = `rgba(146, 64, 14, ${spotAlpha * 0.65})`;
+        ctx.beginPath(); ctx.arc(cx + sp.dx, cy + sp.dy, sp.r + 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(28, 14, 5, ${spotAlpha})`;
+        ctx.beginPath(); ctx.arc(cx + sp.dx, cy + sp.dy, sp.r, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Accurate 1:109 Earth Scale Comparison Dot
+      let earthPos = null;
+      if (showEarth) {
+        const ex = cx + 32, ey = cy - 32;
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(ex, ey, 15, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(ex + 1, ey - 1, 2.5, 0, Math.PI * 2); ctx.fill();
+        earthPos = { x: ex, y: ey };
+      }
+
+      ctx.restore();
+
+      // Smartphone shutter button
+      if (isPhone) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(bx + bw / 2, by + bh - 24, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3; ctx.stroke();
+      }
+      return earthPos;
+    }
+
+    function renderCallouts64(list) {
+      calloutLayer.innerHTML = '';
+      list.forEach(c => {
+        if (c.ax != null && c.ay != null) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(c.ax, c.ay); ctx.lineTo(c.lx, c.ly); ctx.stroke();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(c.ax, c.ay, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(c.ax, c.ay, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+        const el = document.createElement('div');
+        el.className = `callout-tag ${c.variant || 'dark'} ${c.align === 'center' ? 'align-center' : ''}`;
+        el.style.left = `${(c.lx / 1280) * 100}%`;
+        el.style.top = `${(c.ly / 720) * 100}%`;
+        el.textContent = c.label;
+        calloutLayer.appendChild(el);
+      });
+    }
+
+    // ==========================================
+    // 5. MAIN 60 FPS RENDER LOOP
+    // ==========================================
+    let lastTs = 0;
+    function render(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      state.tick++;
+      state.time += dt;
+
+      if (state.talking) {
+        state.twAcc += dt;
+        while (state.twAcc >= 0.02 && state.twIdx < state.twText.length) {
+          state.twAcc -= 0.02;
+          state.twIdx++;
+          document.getElementById('rpgText').textContent = state.twText.slice(0, state.twIdx);
+        }
+        if (state.twIdx >= state.twText.length) state.talking = false;
+      }
+
+      ctx.clearRect(0, 0, 1280, 720);
+      drawBackground64(state.tick);
+      drawShadeTent64(state.step === 3);
+
+      let sx = 0, sy = 0;
+      if (state.shakeTimer > 0) {
+        sx = (Math.random() - 0.5) * 14;
+        sy = (Math.random() - 0.5) * 14;
+        state.shakeTimer--;
+      }
+
+      drawEinstein64(244, 428);
+      const scope = drawDobsonian64(376, 464, sx, sy, state.step === 2);
+      drawCones64(568);
+
+      const callouts = [];
+
+      if (state.step === 0) {
+        const blink = Math.floor(state.tick / 18) % 2 === 0;
+        pipHeader.textContent = 'ภาพที่ปลอดภัยผ่านแผ่นกรองแสง';
+        if (state.tapeChecked) {
+          callouts.push({ ax: scope.filterX, ay: scope.filterY, lx: 36, ly: 290, label: '✅ เทปเหลืองยึดแผ่นกรองแน่น', variant: 'ok' });
+        } else if (blink) {
+          callouts.push({ ax: scope.filterX, ay: scope.filterY, lx: 36, ly: 290, label: '🔍 กดตรวจแผ่นกรอง + เทปเหลือง', variant: 'highlight' });
+        }
+        callouts.push({
+          lx: 36, ly: 344,
+          label: state.finderRemovedChecked ? '✅ ถอดกล้องเล็งออกแล้ว 100%' : '❌ ห้ามมีกล้องเล็งบนลำกล้อง',
+          variant: state.finderRemovedChecked ? 'ok' : 'warn'
+        });
+        callouts.push({ lx: 636, ly: 634, label: 'กรวยกั้นแนวกันชน', variant: 'orange' });
+        drawEyepiecePiP64({
+          borderColor: (state.tapeChecked && state.finderRemovedChecked) ? '#10b981' : '#facc15'
+        });
+      }
+      else if (state.step === 1) {
+        // Align student directly beside the eyepiece!
+        const stuX = Math.round(scope.eyeWorldX - 6);
+        drawStudentAtEyepiece64(stuX, 434, state.postureGood);
+        callouts.push({ lx: stuX + 18, ly: 506, label: 'ส.ส.', variant: 'sky' });
+
+        if (state.postureGood) {
+          pipHeader.textContent = 'มุมมองเลนส์ตา : ภาพนิ่งคมชัด';
+          callouts.push({ lx: stuX - 10, ly: 370, label: '✅ ตาดู มือไขว้หลัง!', variant: 'ok' });
+          drawEyepiecePiP64({ borderColor: '#10b981' });
+        } else {
+          pipHeader.textContent = '⚠️ ภาพสั่น / หลุดขอบเลนส์!';
+          callouts.push({ lx: stuX - 30, ly: 370, label: '⚠️ ห้ามจับลำกล้อง!', variant: 'warn' });
+          drawEyepiecePiP64({
+            offsetX: 100 + sx * 3,
+            offsetY: -64 + sy * 3,
+            blurLevel: 0.48,
+            borderColor: '#ef4444'
+          });
+        }
+      }
+      else if (state.step === 2) {
+        const dist = Math.abs(state.focusVal - 85) / 85;
+        const blur = Math.min(1, dist * 1.15);
+        const isSharp = dist < 0.14;
+        pipHeader.textContent = isSharp ? '📸 โฟกัสคมชัด! กดถ่ายได้เลย' : '🔧 หมุนปรับโฟกัสเลนส์...';
+        drawEyepiecePiP64({
+          blurLevel: blur,
+          isPhone: true,
+          borderColor: state.photoTaken ? '#10b981' : (isSharp ? '#38bdf8' : '#f59e0b')
+        });
+        if (state.photoTaken) {
+          callouts.push({ lx: 40, ly: 638, label: '✅ บันทึกภาพลงมือถือแล้ว ส่งต่อให้ทั้งกลุ่ม!', variant: 'ok' });
+        }
+      }
+      else if (state.step === 3) {
+        pipHeader.textContent = state.showEarthScale ? 'เทียบขนาด : ดวงอาทิตย์ 109× โลก' : 'ภาพถ่ายจุดบนดวงอาทิตย์ในมือถือ';
+        callouts.push({ lx: 824, ly: 578, label: '⛱️ นั่งวาดใบงานในเต็นท์ร่มเงา', variant: 'sky' });
+        const earthPos = drawEyepiecePiP64({
+          showEarth: state.showEarthScale,
+          isPhone: true,
+          borderColor: '#38bdf8'
+        });
+        if (earthPos) {
+          callouts.push({ lx: earthPos.x + 26, ly: earthPos.y, label: '← โลก (1×)', variant: 'highlight' });
+        }
+      }
+      else if (state.step === 4) {
+        if (!state.recentered) {
+          state.sunDriftX = Math.min(108, state.sunDriftX + 0.15);
+          state.sunDriftY = Math.max(-72, state.sunDriftY - 0.1);
+        } else {
+          state.sunDriftX *= 0.85;
+          state.sunDriftY *= 0.85;
+        }
+        pipHeader.textContent = state.recentered ? '✅ จัดกลางเลนส์พร้อมรับกลุ่มใหม่' : '⏳ โลกหมุน → ภาพเริ่มเลื่อนขอบ';
+        drawEyepiecePiP64({
+          offsetX: state.sunDriftX,
+          offsetY: state.sunDriftY,
+          borderColor: state.recentered ? '#10b981' : '#f59e0b'
+        });
+        if (state.recentered) {
+          callouts.push({ lx: 40, ly: 638, label: '🛂 ปั๊มตราพาสปอร์ต + ตรวจเทปซ้ำเรียบร้อย!', variant: 'ok' });
+        }
+      }
+
+      renderCallouts64(callouts);
+
+      if (state.flashAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${state.flashAlpha})`;
+        ctx.fillRect(0, 0, 1280, 720);
+        state.flashAlpha = Math.max(0, state.flashAlpha - 0.08);
+      }
+
+      const blink = (state.time % 4.4) > 4.25;
+      drawEinsteinAvatar64(state.talking, blink);
+
+      requestAnimationFrame(render);
+    }
+
+    // ==========================================
+    // 6. การควบคุม UI และ Auto-Play
+    // ==========================================
+    const controlsEl = document.getElementById('dynamicControls');
+    const statusChip = document.getElementById('statusChip');
+    const tabBtns = document.querySelectorAll('.step-tab');
+
+    function updateStepUI() {
+      const info = stepsData[state.step];
+      document.getElementById('stageBadge').textContent = info.badge;
+      document.getElementById('rpgSpeaker').textContent = info.speaker;
+      document.getElementById('rpgTitle').textContent = info.title;
+      document.getElementById('rpgCaution').textContent = info.caution;
+
+      tabBtns.forEach((btn, i) => btn.classList.toggle('active', i === state.step));
+      document.getElementById('prevBtn').disabled = state.step === 0;
+      document.getElementById('nextBtn').disabled = state.step === stepsData.length - 1;
+      controlsEl.innerHTML = '';
+
+      if (state.step === 0) {
+        const b1 = document.createElement('button');
+        b1.className = 'ctrl-btn' + (state.tapeChecked ? ' active-ok' : '');
+        b1.textContent = state.tapeChecked ? '✅ ตรวจเทปเหลืองแล้ว' : '🔍 ตรวจเทปยึดแผ่นกรอง';
+        b1.onclick = () => { state.tapeChecked = !state.tapeChecked; sfxOk(); updateStepUI(); };
+
+        const b2 = document.createElement('button');
+        b2.className = 'ctrl-btn' + (state.finderRemovedChecked ? ' active-ok' : '');
+        b2.textContent = state.finderRemovedChecked ? '✅ ถอดกล้องเล็งออกแล้ว' : '🔧 ยืนยันถอดกล้องเล็ง';
+        b2.onclick = () => { state.finderRemovedChecked = !state.finderRemovedChecked; sfxOk(); updateStepUI(); };
+
+        controlsEl.append(b1, b2);
+        statusChip.textContent = (state.tapeChecked && state.finderRemovedChecked)
+          ? '🛡️ ผ่านเช็กความปลอดภัย 2/2'
+          : `รอตรวจเช็ก (${(state.tapeChecked ? 1 : 0) + (state.finderRemovedChecked ? 1 : 0)}/2)`;
+      }
+      else if (state.step === 1) {
+        const bGood = document.createElement('button');
+        bGood.className = 'ctrl-btn' + (state.postureGood ? ' active-ok' : '');
+        bGood.textContent = '✅ ท่าถูก: ตาดู มือไขว้หลัง';
+        bGood.onclick = () => { state.postureGood = true; sfxOk(); updateStepUI(); };
+
+        const bBad = document.createElement('button');
+        bBad.className = 'ctrl-btn' + (!state.postureGood ? ' active-warn' : '');
+        bBad.textContent = '⚠️ ท่าผิด: เผลอจับลำกล้อง';
+        bBad.onclick = () => { state.postureGood = false; state.shakeTimer = 22; sfxWarn(); updateStepUI(); };
+
+        controlsEl.append(bGood, bBad);
+        statusChip.textContent = state.postureGood ? '👁️ ภาพในเลนส์นิ่งชัดเจน' : '⚠️ กล้องสั่น! ภาพหลุดขอบ';
+      }
+      else if (state.step === 2) {
+        const wrap = document.createElement('div');
+        wrap.className = 'slider-wrap';
+        wrap.innerHTML = `<span>ปรับโฟกัสเลนส์:</span><input id="focusSlider" type="range" min="0" max="100" value="${state.focusVal}" />`;
+        const slider = wrap.querySelector('#focusSlider');
+        slider.oninput = (e) => {
+          state.focusVal = Number(e.target.value);
+          const sharp = Math.abs(state.focusVal - 85) < 12;
+          statusChip.textContent = sharp ? '✨ โฟกัสคมชัดแล้ว!' : `ความคมชัด: ${100 - Math.min(100, Math.abs(state.focusVal - 85))}%`;
+        };
+
+        const bSnap = document.createElement('button');
+        bSnap.className = 'ctrl-btn' + (state.photoTaken ? ' active-ok' : '');
+        bSnap.textContent = state.photoTaken ? '📸 ถ่ายภาพซ้ำ' : '📸 กดถ่ายภาพดวงอาทิตย์';
+        bSnap.onclick = () => {
+          state.focusVal = 85; slider.value = 85;
+          state.photoTaken = true; state.flashAlpha = 0.85;
+          sfxShutter(); updateStepUI();
+        };
+
+        controlsEl.append(wrap, bSnap);
+        statusChip.textContent = state.photoTaken ? '📸 ได้ภาพจุดมืดส่งให้กลุ่มแล้ว' : 'เลื่อนปรับโฟกัสแล้วกดถ่าย';
+      }
+      else if (state.step === 3) {
+        const bEarth = document.createElement('button');
+        bEarth.className = 'ctrl-btn' + (state.showEarthScale ? ' active-ok' : '');
+        bEarth.textContent = state.showEarthScale ? '🌍 ซ่อนขนาดโลก' : '🌍 ซ้อนขนาดโลกเทียบจุดมืด (1:109)';
+        bEarth.onclick = () => { state.showEarthScale = !state.showEarthScale; playTone(state.showEarthScale ? 740 : 440, 0.1); updateStepUI(); };
+        controlsEl.append(bEarth);
+        statusChip.textContent = state.showEarthScale ? '🌍 จุดมืดใหญ่กว่าโลกทั้งใบ!' : '⛱️ นักเรียนวาดใบงานใต้เต็นท์';
+      }
+      else if (state.step === 4) {
+        const bReset = document.createElement('button');
+        bReset.className = 'ctrl-btn' + (state.recentered ? ' active-ok' : '');
+        bReset.textContent = state.recentered ? '✅ พร้อมรับกลุ่มถัดไปแล้ว' : '🔄 จัดดวงอาทิตย์เข้ากลาง + ปั๊มตรา';
+        bReset.onclick = () => { state.recentered = true; sfxStamp(); updateStepUI(); };
+        controlsEl.append(bReset);
+        statusChip.textContent = state.recentered ? '✅ รีเซ็ตฐานเสร็จสมบูรณ์' : '⏳ อย่าลืมขยับกล้องตามดวงอาทิตย์';
+      }
+    }
+
+    function goToStep(idx, fromAuto = false) {
+      if (!fromAuto) stopAutoPlay();
+      state.step = Math.max(0, Math.min(stepsData.length - 1, idx));
+      if (state.step === 4) { state.recentered = false; state.sunDriftX = 72; state.sunDriftY = -48; }
+
+      state.twText = stepsData[state.step].text;
+      state.twIdx = 0;
+      state.twAcc = 0;
+      state.talking = true;
+      document.getElementById('rpgText').textContent = '';
+
+      playTone(520 + state.step * 65, 0.07, 'triangle', 0.1);
+      updateStepUI();
+    }
+
+    tabBtns.forEach(btn => btn.addEventListener('click', () => goToStep(Number(btn.dataset.step))));
+    document.getElementById('prevBtn').addEventListener('click', () => goToStep(state.step - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => goToStep(state.step + 1));
+
+    document.getElementById('rpgTextContainer').addEventListener('click', () => {
+      if (state.talking) {
+        state.twIdx = state.twText.length;
+        document.getElementById('rpgText').textContent = state.twText;
+        state.talking = false;
+      }
+    });
+
+    const sfxBtn = document.getElementById('sfxBtn');
+    sfxBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = sfxEnabled ? '🔊 SFX: เปิด' : '🔇 SFX: ปิด';
+      if (sfxEnabled) sfxOk();
+    });
+
+    const autoBtn = document.getElementById('autoBtn');
+    const autoBadge = document.getElementById('autoBadge');
+    function stopAutoPlay() {
+      state.autoPlaying = false;
+      if (state.autoTimer) clearTimeout(state.autoTimer);
+      autoBtn.classList.remove('playing');
+      autoBtn.textContent = '▶ Auto-Play Demo';
+      autoBadge.classList.remove('show');
+    }
+
+    function runAutoSequence() {
+      const script = [
+        { delay: 0, action: () => { state.tapeChecked = false; state.finderRemovedChecked = false; goToStep(0, true); } },
+        { delay: 1600, action: () => { state.tapeChecked = true; sfxOk(); updateStepUI(); } },
+        { delay: 3000, action: () => { state.finderRemovedChecked = true; sfxOk(); updateStepUI(); } },
+        { delay: 5200, action: () => { state.postureGood = false; state.shakeTimer = 22; goToStep(1, true); sfxWarn(); } },
+        { delay: 7600, action: () => { state.postureGood = true; sfxOk(); updateStepUI(); } },
+        { delay: 10200, action: () => { state.focusVal = 30; state.photoTaken = false; goToStep(2, true); } },
+        { delay: 12000, action: () => { state.focusVal = 85; state.photoTaken = true; state.flashAlpha = 0.85; sfxShutter(); updateStepUI(); } },
+        { delay: 14800, action: () => { state.showEarthScale = false; goToStep(3, true); } },
+        { delay: 16800, action: () => { state.showEarthScale = true; playTone(740, 0.1); updateStepUI(); } },
+        { delay: 19800, action: () => { goToStep(4, true); } },
+        { delay: 22000, action: () => { state.recentered = true; sfxStamp(); updateStepUI(); } },
+        { delay: 25500, action: () => { stopAutoPlay(); } }
+      ];
+      let i = 0;
+      function next() {
+        if (!state.autoPlaying || i >= script.length) return;
+        const wait = i === 0 ? 0 : script[i].delay - script[i - 1].delay;
+        state.autoTimer = setTimeout(() => {
+          if (!state.autoPlaying) return;
+          script[i].action();
+          i++;
+          next();
+        }, wait);
+      }
+      next();
+    }
+
+    autoBtn.addEventListener('click', () => {
+      if (state.autoPlaying) stopAutoPlay();
+      else {
+        state.autoPlaying = true;
+        autoBtn.classList.add('playing');
+        autoBtn.textContent = '⏹ หยุด Auto-Play';
+        autoBadge.classList.add('show');
+        runAutoSequence();
+      }
+    });
+
+    goToStep(0);
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
